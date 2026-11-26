@@ -1,6 +1,7 @@
 import esbuild from 'esbuild';
 import { builtinModules } from 'node:module';
 import { statSync } from 'node:fs';
+import { cssBoost } from './scripts/css-boost.mjs';
 
 const prod = process.argv[2] === 'production';
 
@@ -27,6 +28,7 @@ const css = await esbuild.context({
 	sourcemap: false,
 	entryPoints: ['src/styles.css'],
 	outfile: 'styles.css',
+	plugins: [cssBoost],
 });
 
 if (prod) {

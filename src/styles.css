@@ -1,6 +1,12 @@
 /* Port of prototype/plugin.css. Obsidian theme variables only. Every class starts with rf-. */
 .rf{--rf-py:10px;--rf-px:14px;container-type:inline-size;margin:1.5em 0;font-size:15px;line-height:1.4;color:var(--text-normal);background:var(--background-primary);border:1px solid var(--background-modifier-border);border-radius:var(--radius-m);overflow:clip}
 .rf *{box-sizing:border-box}
+/* Obsidian and themes style every table in a note. Start from nothing; the rules below
+   build the prototype's look back up. :where() keeps these weaker than any rule after them. */
+.rf :where(table){margin:0;border:0;background:none;line-height:inherit;word-break:normal;box-shadow:none;border-radius:0}
+.rf :where(tr){background:none;border:0;box-shadow:none}
+.rf :where(td){padding:0;border:0;background:none;color:inherit;font-size:inherit;font-weight:inherit;text-align:start;white-space:normal;overflow:visible;text-overflow:clip;max-width:none;min-width:0;box-shadow:none;vertical-align:middle}
+.rf :where(button){margin:0;border:0;box-shadow:none;background:none;font:inherit}
 .rf{--icon-size:16px;--icon-stroke:1.75px}
 .rf .svg-icon{flex:none}
 .rf-head{display:flex;align-items:center;gap:10px;min-height:46px;padding:6px 6px 6px var(--rf-px);border-bottom:1px solid var(--background-modifier-border)}
