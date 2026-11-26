@@ -2,7 +2,7 @@
 
 An Obsidian plugin that renders and edits recipes in the Cooking for Engineers table notation, inside a fenced `recipe` block in any note. See `CLAUDE.md` for the full spec and `prototype/index.html` for the approved design.
 
-Status: build steps 1 to 4 (save loop, parser, model, read-only table). Editing beyond typing in cells comes in steps 5 to 7.
+Status: build steps 1 to 9 done. Next: QA on real devices and themes (step 10).
 
 ## Build
 
@@ -21,6 +21,24 @@ npm run check
 ## Install in a vault
 
 Copy `main.js`, `manifest.json` and `styles.css` into `<vault>/.obsidian/plugins/recipe-table/`, then enable "Recipe table" under Settings, Community plugins. On a phone, let your vault sync carry the folder over.
+
+## Step 9 test script
+
+Run "Recipe table: Insert sample recipe" in a note. Check in Live Preview and Reading view, on desktop and on the phone.
+
+1. Tap the pencil. The toolbar sits at the bottom of the block and stays in view while you scroll.
+2. Typing: click (desktop) or tap twice (phone) a cell to type. Enter in an ingredient adds the next one. Backspace in an empty ingredient deletes its row. Tab moves on. Esc finishes.
+3. Title: click it, rename the recipe, press Enter.
+4. Combine: on desktop, drag across a few cells. On the phone, press and hold a cell, then drag. The pill reads "Combine N rows", and the new step is ready to type.
+5. Drag down the dashed lane on the right: a new final step appears.
+6. Select a step: handles appear on its top and bottom edges. Drag one. Pulling in whole steps says so ("pulls in …"). A drag that would split a step turns red, names it, and changes nothing.
+7. Drag the dotted grip on an ingredient to reorder. The line turns red where a drop would split a step.
+8. Select several cells (Shift-click on desktop, taps on the phone): Combine shows the count. Select a step and tap Time, then type a number. Same for Temp. Delete removes the selection.
+9. Undo and Redo in the toolbar, and Cmd/Ctrl+Z, Shift+Cmd+Z or Ctrl+Y on desktop. Arrow keys move the selection. Esc clears it, a second Esc leaves edit mode.
+10. On the phone, select a step that runs under the toolbar: the note scrolls just enough to show its bottom handle.
+11. After Done, Cmd/Ctrl+Z in the note undoes the last write, like any edit.
+12. Export the note to PDF: no buttons, no tinted cells, black borders.
+13. Turn on Reduce motion in your system settings: new steps appear without the scale-in.
 
 ## Step 4 test script
 
