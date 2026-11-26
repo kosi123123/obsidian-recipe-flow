@@ -36,7 +36,7 @@ const app = {
 	},
 	vault: {},
 };
-const plugin = { app, sessions: new SessionStore() } as unknown as RecipeTablePlugin;
+const plugin: { app: typeof app; sessions: SessionStore } = { app, sessions: new SessionStore() };
 
 function body(): string {
 	const close = lines.indexOf('```', LINE + 1);
@@ -58,7 +58,7 @@ function mount(attachNow = false): void {
 		sourcePath: 'n.md',
 		getSectionInfo: () => ({ lineStart: LINE, lineEnd: lines.indexOf('```', LINE + 1), text: '' }),
 	} as unknown as MarkdownPostProcessorContext;
-	block = new RecipeBlock(plugin, body(), el, ctx);
+	block = new RecipeBlock(plugin as unknown as RecipeTablePlugin, body(), el, ctx);
 	block.load();
 	const attach = () => host.replaceChildren(el);
 	if (attachNow) attach();
@@ -75,6 +75,8 @@ window.e2e = {
 	load(src: string) {
 		lines = ['# Note', '', '```recipe', ...src.split('\n'), '```', 'after'];
 		writes = 0;
+		plugin.sessions = new SessionStore();
+		block = null;
 		show();
 		mount(true);
 	},

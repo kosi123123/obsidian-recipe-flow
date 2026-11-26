@@ -469,4 +469,43 @@ export const tests = [
 			assert.ok(await page.evaluate(() => document.getElementById('pane').scrollTop > 0), 'the pane scrolled, not the window');
 		},
 	},
+	{
+		name: 'print: no editing controls, no tints, black borders',
+		async run(page) {
+			await load(page);
+			await page.emulateMedia({ media: 'print' });
+			await page.waitForTimeout(300); // the switch itself fades colours; a real export starts in print
+			const r = await page.evaluate(() => {
+				const vis = sel => [...document.querySelectorAll(sel)].filter(e => getComputedStyle(e).display !== 'none').length;
+				const bgs = new Set([...document.querySelectorAll('.rf td, .rf-chip')].map(e => getComputedStyle(e).backgroundColor));
+				const borders = new Set([...document.querySelectorAll('.rf td:not(.rf-top0)')].map(e => getComputedStyle(e).borderTopColor));
+				return { controls: vis('.rf-icon, .rf-status, .rf-bar'), bgs: [...bgs], borders: [...borders] };
+			});
+			assert.deepEqual(r, { controls: 0, bgs: ['rgba(0, 0, 0, 0)'], borders: ['rgb(0, 0, 0)'] });
+		},
+	},
+	{
+		name: 'motion: a new step scales in, and nothing moves with reduced motion',
+		async run(page) {
+			await load(page);
+			await pencil(page);
+			await drag(page, await center(cell(page, '1 egg')), await center(cell(page, 'Black pepper')));
+			await page.mouse.up();
+			const anim = () => page.evaluate(() => {
+				const td = document.querySelector('td.rf-born');
+				if (!td?.lastElementChild) return 'no new cell: ' + (td?.outerHTML ?? 'none');
+				return getComputedStyle(td.lastElementChild).animationName;
+			});
+			assert.equal(await anim(), 'rf-born');
+			await load(page);
+			await page.emulateMedia({ reducedMotion: 'reduce' });
+			await pencil(page);
+			await drag(page, await center(cell(page, '1 egg')), await center(cell(page, 'Black pepper')));
+			const ovTransition = await page.evaluate(() => getComputedStyle(document.querySelector('.rf-ov')).transitionDuration);
+			await page.mouse.up();
+			assert.equal(await anim(), 'none');
+			const tdTransition = await page.evaluate(() => getComputedStyle(document.querySelector('td.rf-s')).transitionDuration);
+			assert.deepEqual([ovTransition, tdTransition], ['0s', '0s']);
+		},
+	},
 ];
