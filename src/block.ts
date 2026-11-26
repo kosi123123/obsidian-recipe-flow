@@ -583,6 +583,7 @@ export class RecipeBlock extends MarkdownRenderChild implements SessionView, Hov
 	#dragCombine(y: number): void {
 		const d = this.#drag;
 		if (!d?.span) return;
+		this.#highlight(null);
 		const r = rowAt(this.#root, y);
 		const [r0, r1] = expand(this.#model, Math.min(d.span[0], r), Math.max(d.span[1], r));
 		d.r = [r0, r1];
@@ -599,6 +600,7 @@ export class RecipeBlock extends MarkdownRenderChild implements SessionView, Hov
 	#dragGrip(y: number): void {
 		const d = this.#drag;
 		if (!d?.k) return;
+		this.#highlight(null);
 		const rs = rows(this.#root);
 		const n = rs.length;
 		const from = this.#model.ings.findIndex(g => 'i:' + g.id === d.k);
@@ -619,6 +621,7 @@ export class RecipeBlock extends MarkdownRenderChild implements SessionView, Hov
 		const d = this.#drag;
 		const c = d?.k ? this.#cell(d.k) : undefined;
 		if (!d?.k || !c) return;
+		this.#highlight(null);
 		const id = d.k.slice(2);
 		const r = rowAt(this.#root, y);
 		const r0 = d.side === 'top' ? Math.min(r, c.r1) : c.r0;
