@@ -3,15 +3,17 @@ import { locate, replaceBody, sameBody } from './fence';
 
 export type WriteResult = 'ok' | 'missing' | 'conflict';
 
-/** An open editor for `path`, if any. Prefer one in source or Live Preview mode. */
-function findEditor(app: App, path: string): Editor | null {
+/** An open editor for `path`, if any. Prefers one in source or Live Preview mode, or requires it. */
+export function findEditor(app: App, path: string, sourceOnly = false): Editor | null {
 	let found: Editor | null = null;
 	let foundSource = false;
 	app.workspace.iterateAllLeaves(leaf => {
 		const v = leaf.view;
 		if (!(v instanceof MarkdownView) || v.file?.path !== path || foundSource) return;
+		const isSource = v.getMode() === 'source';
+		if (sourceOnly && !isSource) return;
 		found = v.editor;
-		foundSource = v.getMode() === 'source';
+		foundSource = isSource;
 	});
 	return found;
 }

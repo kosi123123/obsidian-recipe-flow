@@ -38,6 +38,9 @@ P.toggleClass = function (this: HTMLElement, c: string, on: boolean) {
 P.hasClass = function (this: HTMLElement, c: string) {
 	return this.classList.contains(c);
 };
+(Node.prototype as unknown as Record<string, unknown>).appendText = function (this: Node, t: string) {
+	this.appendChild((this.ownerDocument ?? document).createTextNode(t));
+};
 Object.defineProperty(Node.prototype, 'doc', {
 	get(this: Node) {
 		return this.ownerDocument ?? document;
@@ -90,5 +93,6 @@ export function setIcon(el: HTMLElement, name: string): void {
 }
 
 export class MarkdownView {}
+export const Keymap = { isModEvent: (e: MouseEvent) => e.metaKey || e.ctrlKey };
 export class TFile {}
 export class Plugin extends Component {}

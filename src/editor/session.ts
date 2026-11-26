@@ -32,57 +32,65 @@ export class EditSession<T> {
 	pending = false;
 	savedAt = 0;
 	view: SessionView | null = null;
-	private timer: number | null = null;
+	#timer: number | null = null;
+
+	readonly #store: SessionStore;
+	readonly #serialize: (m: T) => string;
+	readonly #write: Writer;
 
 	constructor(
-		private readonly store: SessionStore,
+		store: SessionStore,
 		readonly key: string,
 		readonly path: string,
 		readonly lineStart: number,
 		/** Body text as it stands in the note: the source we rendered from, or our last write. */
 		public base: string,
 		public model: T,
-		private readonly serialize: (m: T) => string,
-		private readonly write: Writer,
-	) {}
+		serialize: (m: T) => string,
+		write: Writer,
+	) {
+		this.#store = store;
+		this.#serialize = serialize;
+		this.#write = write;
+	}
 
 	/** The model changed. */
 	change(): void {
 		this.pending = true;
-		this.clearTimer();
+		this.#clearTimer();
 		this.view?.showStatus('editing');
-		if (!this.caret) this.schedule();
+		if (!this.caret) this.#schedule();
 	}
 
 	/** Typing in a cell ended (blur, Enter, Tab, Esc). The idle timer may now write. */
 	commitTyping(): void {
 		this.caret = null;
-		if (this.pending) this.schedule();
+		if (this.pending) this.#schedule();
 	}
 
 	/** Write now unless a cell is being typed in. */
 	async flush(): Promise<void> {
-		this.clearTimer();
+		this.#clearTimer();
 		if (!this.pending || this.caret) return;
-		const next = this.serialize(this.model);
+		const next = this.#serialize(this.model);
 		const prev = this.base;
 		this.pending = false;
 		if (next === prev) {
-			this.afterWrite();
+			this.#afterWrite();
 			return;
 		}
 		// Set before writing: the editor re-renders the block synchronously,
 		// and the new block must recognise the text as our own write.
 		this.base = next;
-		const res = await this.write(this.path, this.lineStart, prev, next);
+		const res = await this.#write(this.path, this.lineStart, prev, next);
 		if (res === 'ok') {
 			this.savedAt = Date.now();
 			this.view?.showStatus('saved');
-			this.afterWrite();
+			this.#afterWrite();
 			return;
 		}
 		this.base = prev;
-		this.store.delete(this.key);
+		this.#store.delete(this.key);
 		const view = this.view;
 		this.view = null;
 		view?.detach();
@@ -98,56 +106,56 @@ export class EditSession<T> {
 		return this.flush();
 	}
 
-	private afterWrite(): void {
-		if (!this.editing && !this.pending) this.store.delete(this.key);
+	#afterWrite(): void {
+		if (!this.editing && !this.pending) this.#store.delete(this.key);
 	}
 
-	private schedule(): void {
-		this.clearTimer();
-		this.timer = window.setTimeout(() => {
-			this.timer = null;
+	#schedule(): void {
+		this.#clearTimer();
+		this.#timer = window.setTimeout(() => {
+			this.#timer = null;
 			void this.flush();
 		}, IDLE_MS);
 	}
 
-	private clearTimer(): void {
-		if (this.timer !== null) window.clearTimeout(this.timer);
-		this.timer = null;
+	#clearTimer(): void {
+		if (this.#timer !== null) window.clearTimeout(this.#timer);
+		this.#timer = null;
 	}
 
 	dispose(): void {
-		this.clearTimer();
+		this.#clearTimer();
 	}
 }
 
 export class SessionStore {
-	private readonly map = new Map<string, EditSession<unknown>>();
+	#map = new Map<string, EditSession<unknown>>();
 
 	static key(path: string, lineStart: number): string {
 		return path + '\n' + String(lineStart);
 	}
 
 	get<T>(key: string): EditSession<T> | undefined {
-		return this.map.get(key) as EditSession<T> | undefined;
+		return this.#map.get(key) as EditSession<T> | undefined;
 	}
 
 	set<T>(s: EditSession<T>): void {
-		this.map.get(s.key)?.dispose();
-		this.map.set(s.key, s as EditSession<unknown>);
+		this.#map.get(s.key)?.dispose();
+		this.#map.set(s.key, s as EditSession<unknown>);
 	}
 
 	delete(key: string): void {
-		this.map.get(key)?.dispose();
-		this.map.delete(key);
+		this.#map.get(key)?.dispose();
+		this.#map.delete(key);
 	}
 
 	/** On plugin unload: write whatever is pending, typed text included. */
 	flushAll(): void {
-		for (const s of this.map.values()) {
+		for (const s of this.#map.values()) {
 			s.caret = null;
 			void s.flush();
 			s.dispose();
 		}
-		this.map.clear();
+		this.#map.clear();
 	}
 }
