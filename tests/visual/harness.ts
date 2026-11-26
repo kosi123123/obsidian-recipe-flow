@@ -2,6 +2,7 @@
 import '../obsidian-shim';
 import { parse, serialize } from '../../src/grid';
 import { combine, grid, layout, type Recipe } from '../../src/model';
+import { renderBar, updateBar } from '../../src/editor/toolbar';
 import { renderHead, renderTable } from '../../src/render';
 
 const icon = (el: HTMLElement, name: string): void => {
@@ -28,6 +29,8 @@ window.drawRecipe = (src: string, editing: boolean) => {
 	const L = layout(r.recipe);
 	renderHead(host, { title: r.recipe.title, serves: r.recipe.serves, editing, readOnly: false, icon });
 	renderTable(host, L, grid(L), { editing, selected: new Set(), typing: null, born: null, icon });
+	host.toggleClass('rf-editing', editing);
+	if (editing) updateBar(renderBar(host, icon), { selected: [], canUndo: false, canRedo: false });
 };
 
 /** 30 ingredients, steps nested 8 columns deep. Times parse + layout + full DOM render. */
