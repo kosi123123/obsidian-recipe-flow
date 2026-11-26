@@ -12,6 +12,8 @@
 .rf-head{display:flex;align-items:center;gap:10px;min-height:46px;padding:6px 6px 6px var(--rf-px);border-bottom:1px solid var(--background-modifier-border)}
 .rf-title{font-weight:600;outline:none;border-radius:4px;overflow-wrap:anywhere}
 .rf-title[contenteditable]{padding:2px 6px;margin:-2px -6px;cursor:text}
+.rf:focus{outline:none}
+.rf-title[contenteditable]:empty::before{content:"Untitled recipe";color:var(--text-faint)}
 .rf-title[contenteditable]:hover{background:var(--background-modifier-hover)}
 .rf-title[contenteditable]:focus{box-shadow:0 0 0 2px var(--interactive-accent);background:none}
 .rf-hint{display:none;padding-right:8px;font-size:12px;color:var(--text-faint);white-space:nowrap}
@@ -112,8 +114,10 @@
 }
 .rf-h:hover{background:var(--interactive-accent)}
 @container (max-width:440px){
-.rf-bar button[data-act=combine] span:not(.rf-n){display:none}
 .rf-bar [data-act=edit],.rf-bar [data-act=redo]{display:none}
+}
+@container (max-width:400px){
+.rf-bar button[data-act=combine] span:not(.rf-n){display:none}
 }
 @media (prefers-reduced-motion:no-preference){
 .rf-born>*{animation:rf-born .2s cubic-bezier(.2,.8,.3,1)}
