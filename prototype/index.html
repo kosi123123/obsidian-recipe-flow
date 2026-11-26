@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Recipe table prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE  quiet product prototype; the plugin is the subject, the page stays out of the way
+   IDEA   an Obsidian note with the recipe block living inside it, exactly as it will in the vault
+   PICTURE the recipe table itself, live and editable, first thing on the page
+   COLOUR Obsidian's own theme tokens (default purple, Minimal slate), light and dark
+   TYPE   Inter throughout, like Obsidian's interface; monospace for the note source
+   LAYOUT laptop: note column plus a sticky side panel with tips and the Markdown source; phone: note, then panel */
+:root{color-scheme:light dark}
+body.theme-light{color-scheme:light;--background-primary:#ffffff;--background-secondary:#f6f6f6;--background-modifier-border:#e3e3e3;--background-modifier-hover:rgba(0,0,0,.055);--text-normal:#222222;--text-muted:#5c5c5c;--text-faint:#9b9b9b;--interactive-accent:#8a5cf5;--text-accent:#6f45e0;--text-on-accent:#ffffff;--text-error:#e93147;--color-orange:#d96a00}
+body.theme-dark{color-scheme:dark;--background-primary:#1e1e1e;--background-secondary:#262626;--background-modifier-border:#363636;--background-modifier-hover:rgba(255,255,255,.07);--text-normal:#dadada;--text-muted:#a6a6a6;--text-faint:#6e6e6e;--interactive-accent:#8a5cf5;--text-accent:#a88bfa;--text-on-accent:#ffffff;--text-error:#fb464c;--color-orange:#e9973f}
+body.theme-light.skin-minimal{--background-secondary:#f8f8f7;--background-modifier-border:#ebebea;--text-normal:#1d1d1d;--text-muted:#646464;--interactive-accent:#5f7f91;--text-accent:#4d6a7b}
+body.theme-dark.skin-minimal{--background-primary:#202020;--background-secondary:#262626;--background-modifier-border:#333333;--interactive-accent:#6f8fa1;--text-accent:#9db6c4}
+body{--radius-m:8px;--radius-s:6px;margin:0;background:var(--background-primary);color:var(--text-normal);font:16px/1.6 "Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+*{box-sizing:border-box;min-width:0}
+.pv{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;padding:10px max(16px,4vw);background:var(--background-secondary);border-bottom:1px solid var(--background-modifier-border);font-size:13px}
+.pv-name{display:flex;align-items:baseline;gap:8px}
+.pv-name span{color:var(--text-muted)}
+.pv-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.seg{display:inline-flex;padding:2px;border-radius:8px;background:var(--background-modifier-hover)}
+.seg button{height:30px;padding:0 10px;border:0;border-radius:6px;background:none;color:var(--text-muted);font:inherit;font-size:13px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--background-primary);color:var(--text-normal);box-shadow:0 1px 2px rgba(0,0,0,.1)}
+.seg button:focus-visible,.btn:focus-visible{outline:2px solid var(--interactive-accent);outline-offset:1px}
+.pv-phone{display:flex;align-items:center;gap:6px;color:var(--text-muted);cursor:pointer}
+.pv-phone input{accent-color:var(--interactive-accent);width:16px;height:16px}
+.pg{display:grid;grid-template-columns:minmax(0,1fr);gap:40px;max-width:1200px;margin:0 auto;padding:clamp(28px,4vw,56px) max(16px,4vw) 72px}
+.note{width:100%;max-width:760px;margin:0 auto;transition:max-width .25s ease,padding .25s ease}
+body.phone .note{max-width:390px;padding:28px 16px 36px;border:1px solid var(--background-modifier-border);border-radius:32px}
+.inline-title{margin:0 0 6px;font-size:clamp(28px,4vw,34px);line-height:1.15;font-weight:700;letter-spacing:-.015em}
+.props{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 20px}
+.tag{padding:1px 10px;border-radius:999px;font-size:13px;color:var(--text-accent);background:color-mix(in srgb,var(--interactive-accent) 12%,transparent)}
+.note p{margin:0 0 1em}
+.smp{font-size:13px;color:var(--text-faint)}
+.side h2{margin:0 0 10px;font-size:14px;font-weight:600}
+.try ul{margin:0;padding-left:18px;font-size:14px;line-height:1.55;color:var(--text-muted)}
+.try li{margin:6px 0}
+.try b{font-weight:500;color:var(--text-normal)}
+kbd{padding:0 5px;border:1px solid var(--background-modifier-border);border-bottom-width:2px;border-radius:4px;font:12px/1.5 inherit;color:var(--text-normal);background:var(--background-primary)}
+.resets{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.btn{height:36px;padding:0 12px;border:1px solid var(--background-modifier-border);border-radius:var(--radius-s);background:var(--background-primary);color:var(--text-normal);font:inherit;font-size:13px;cursor:pointer}
+.btn:hover{background:var(--background-modifier-hover)}
+.srcp{margin-top:32px}
+.srch{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.srch h2{margin:0}
+pre#src{margin:0;padding:12px 14px;overflow-x:auto;border:1px solid var(--background-modifier-border);border-radius:8px;background:var(--background-secondary);color:var(--text-normal);font:13px/1.55 ui-monospace,"SF Mono",Menlo,Consolas,monospace;white-space:pre}
+.fine{margin:8px 0 0;font-size:13px;color:var(--text-faint)}
+@media (min-width:1100px){.pg{grid-template-columns:minmax(0,760px) 340px;justify-content:center;gap:56px}.side{position:sticky;top:76px;align-self:start}}
+@media (max-width:700px){.pv-phone{display:none}.pv-name span{display:none}}
+@media (pointer:coarse){.seg button{height:40px}}
+</style>
+<link rel="stylesheet" href="plugin.css">
+</head>
+<body class="theme-light skin-default">
+<header class="pv">
+  <div class="pv-name"><strong>Recipe table</strong><span>Obsidian plugin prototype</span></div>
+  <div class="pv-ctl">
+    <div class="seg" role="group" aria-label="Theme"><button data-skin="default" aria-pressed="true">Default</button><button data-skin="minimal" aria-pressed="false">Minimal</button></div>
+    <div class="seg" role="group" aria-label="Appearance"><button data-mode="auto" aria-pressed="true">Auto</button><button data-mode="light" aria-pressed="false">Light</button><button data-mode="dark" aria-pressed="false">Dark</button></div>
+    <label class="pv-phone"><input type="checkbox" id="phone"> Phone width</label>
+  </div>
+</header>
+<main class="pg">
+  <article class="note">
+    <h1 class="inline-title">Carbonara</h1>
+    <div class="props"><span class="tag">#pasta</span><span class="tag">#weeknight</span></div>
+    <p>Weeknight standard. Take the pan off the heat before the eggs go in, or you end up with scrambled eggs.</p>
+    <div class="rf" id="rf"></div>
+    <p>Save a mug of pasta water before draining. The starch is what makes the sauce cling.</p>
+    <p class="smp">Sample recipe for this prototype.</p>
+  </article>
+  <aside class="side">
+    <section class="try">
+      <h2>Try it</h2>
+      <ul>
+        <li>Hover a cell, or tap one on your phone, to trace its path through the recipe.</li>
+        <li><b>Pencil</b> or double-click a cell to start editing.</li>
+        <li><b>Drag down the dashed lane</b> on the right to combine rows into a new step.</li>
+        <li>On desktop, drag across cells. On a phone, long-press a cell, then drag.</li>
+        <li>Or tap several cells and press <b>Combine</b>.</li>
+        <li>Select a step and drag its <b>edge handles</b> to cover more or fewer rows. Steps in the way get pulled in whole.</li>
+        <li>Select a step, then <b>Time</b> or <b>Temp</b> to add a chip. Type the number.</li>
+        <li>Drag the <b>dotted grip</b> to reorder ingredients.</li>
+        <li><kbd>Enter</kbd> adds an ingredient, <kbd>Tab</kbd> moves on, <kbd>Esc</kbd> finishes, <kbd>⌘Z</kbd> undoes.</li>
+      </ul>
+      <div class="resets"><button class="btn" id="reset">Reset sample</button><button class="btn" id="empty">Start empty</button></div>
+    </section>
+    <section class="srcp">
+      <div class="srch"><h2>Markdown in the note</h2><button class="btn" id="copy">Copy</button></div>
+      <pre id="src"></pre>
+      <p class="fine">The plugin writes this after a 1-second pause, on Esc, or on Done.</p>
+    </section>
+  </aside>
+</main>
+<script src="model.js"></script>
+<script src="ui.js"></script>
+<script src="page.js"></script>
+</body>
+</html>
