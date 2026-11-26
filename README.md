@@ -34,6 +34,7 @@ Run "Recipe table: Insert sample recipe" in a note. Check each item in Reading v
 6. Replace a cell in the first recipe row with `^`: the block shows the error with the note line number and the raw line. In Live Preview, tap the error to jump to that line.
 7. A block with only `title: Toast` shows "Add an ingredient". Tapping it enters edit mode with an empty first ingredient.
 8. In Live Preview, hovering the block shows no outline from Obsidian, and clicking lines just above and below the block puts the cursor where you clicked.
+9. Switch themes (Default, Minimal, AnuPpuccin, Things, and your own): every step cell has the same background, step text is centred, and there's no gap between the header and the table.
 
 ## Step 1 test script
 
