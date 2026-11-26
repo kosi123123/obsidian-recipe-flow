@@ -49,7 +49,12 @@ const measure = () => {
 		const r = el.getBoundingClientRect();
 		return [r.left - base.left, r.top - base.top, r.width, r.height].map(v => Math.round(v * 10) / 10);
 	};
-	const cells = [...rf.querySelectorAll('td')].map(td => ({ text: td.textContent.trim(), box: rel(td), bg: getComputedStyle(td).backgroundColor, fw: getComputedStyle(td).fontWeight }));
+	const cells = [...rf.querySelectorAll('td, .rf-grip, .rf-bar button, .rf-title')].map(td => ({
+		text: (td.textContent.trim() || td.className).replace(/\s+/g, ' '),
+		box: rel(td),
+		bg: getComputedStyle(td).backgroundColor,
+		fw: getComputedStyle(td).fontWeight,
+	}));
 	return { rf: rel(rf), head: rel(rf.querySelector('.rf-head')), cells };
 };
 
@@ -57,8 +62,8 @@ const browser = await chromium.launch();
 let worst = 0;
 const report = [];
 for (const theme of ['light', 'dark']) {
-	for (const width of [1280, 390]) {
-		const page = await browser.newPage({ viewport: { width, height: 900 }, deviceScaleFactor: 1 });
+	for (const [width, editing] of [[1280, false], [390, false], [1280, true], [390, true]]) {
+		const page = await browser.newPage({ viewport: { width, height: 1600 }, deviceScaleFactor: 1 });
 		await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
 		await page.goto(pathToFileURL(join(root, 'prototype/index.html')).href);
 		await page.addStyleTag({ content: FONT });
@@ -69,17 +74,23 @@ for (const theme of ['light', 'dark']) {
 			document.querySelector('.note').style.cssText = 'width:' + (innerWidth < 500 ? innerWidth - 32 : 760) + 'px;max-width:none;margin:40px';
 		}, theme);
 		await page.waitForTimeout(400); // let the prototype's colour transitions finish
+		if (editing) {
+			await page.evaluate(() => document.querySelector('.rf [data-act=toggle]').click());
+			await page.mouse.move(0, 0);
+			await page.waitForTimeout(400);
+		}
 		const want = await page.evaluate(measure);
-		await page.locator('.rf').screenshot({ path: join(out, `prototype-${theme}-${width}.png`) });
+		const tag = `${theme}-${width}${editing ? '-edit' : ''}`;
+		await page.locator('.rf').screenshot({ path: join(out, `prototype-${tag}.png`) });
 
 		await page.goto(pathToFileURL(join(out, 'harness.html')).href);
-		await page.evaluate(([t, src]) => {
+		await page.evaluate(([t, src, editing]) => {
 			document.body.className = 'theme-' + t + ' skin-default';
 			document.querySelector('.note').style.width = (innerWidth < 500 ? innerWidth - 32 : 760) + 'px';
-			window.drawRecipe(src, false);
-		}, [theme, SAMPLE]);
+			window.drawRecipe(src, editing);
+		}, [theme, SAMPLE, editing]);
 		const got = await page.evaluate(measure);
-		await page.locator('.rf').screenshot({ path: join(out, `plugin-${theme}-${width}.png`) });
+		await page.locator('.rf').screenshot({ path: join(out, `plugin-${tag}.png`) });
 		await page.close();
 
 		const diffs = [];
@@ -93,13 +104,13 @@ for (const theme of ['light', 'dark']) {
 		if (want.cells.length !== got.cells.length) diffs.push(`cell count ${want.cells.length} vs ${got.cells.length}`);
 		want.cells.forEach((c, i) => {
 			const g = got.cells[i];
-			if (!g) return;
+			if (!g || (c.box[2] === 0 && g.box[2] === 0)) return; // hidden in both
 			if (c.text.replace(/\s/g, '') !== g.text.replace(/\s/g, '')) diffs.push(`cell ${i} text “${c.text}” vs “${g.text}”`);
 			cmp(`cell “${c.text}”`, c.box, g.box);
 			if (c.bg !== g.bg) diffs.push(`cell “${c.text}” background ${c.bg} vs ${g.bg}`);
 			if (c.fw !== g.fw) diffs.push(`cell “${c.text}” weight ${c.fw} vs ${g.fw}`);
 		});
-		report.push(`${theme} ${width}px: ${diffs.length ? diffs.length + ' differences' : 'identical'}`, ...diffs.map(d => '  ' + d));
+		report.push(`${theme} ${width}px${editing ? ' editing' : ''}: ${diffs.length ? diffs.length + ' differences' : 'identical'}`, ...diffs.map(d => '  ' + d));
 	}
 }
 const bp = await browser.newPage({ viewport: { width: 1280, height: 900 } });

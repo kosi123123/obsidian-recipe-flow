@@ -115,6 +115,29 @@ function audit() {
 	return bad;
 }
 
+/** Runs in the page in edit mode: the toolbar and add-row buttons must look like the prototype's. */
+function auditEdit() {
+	const rf = document.querySelector('.rf');
+	const bad = [];
+	const probe = document.createElement('div');
+	probe.style.cssText = 'color:var(--text-muted)';
+	rf.appendChild(probe);
+	const muted = getComputedStyle(probe).color;
+	probe.remove();
+	for (const b of rf.querySelectorAll('.rf-bar button:not(.rf-done), .rf-add')) {
+		if (!b.offsetParent) continue;
+		const cs = getComputedStyle(b);
+		const got = [cs.backgroundColor, cs.boxShadow, cs.borderTopWidth, cs.fontWeight, cs.color, cs.paddingLeft].join(' | ');
+		const want = ['rgba(0, 0, 0, 0)', 'none', '0px', getComputedStyle(rf).fontWeight, muted, '10px'].join(' | ');
+		if (got !== want) bad.push(`button ${b.dataset.act}: ${got} (want ${want})`);
+	}
+	const done = getComputedStyle(rf.querySelector('.rf-done'));
+	if (done.boxShadow !== 'none') bad.push('Done box-shadow: ' + done.boxShadow);
+	const lane = getComputedStyle(rf.querySelector('.rf-ghost'));
+	if (lane.borderLeftStyle !== 'dashed') bad.push('lane border: ' + lane.borderLeftStyle);
+	return bad;
+}
+
 const SAMPLE = readFileSync(join(root, 'tests/fixtures.ts'), 'utf8')
 	.match(/SAMPLE_TEXT = \[([\s\S]*?)\]\.join/)[1]
 	.split('\n')
@@ -135,6 +158,8 @@ for (const [name, css, bodyCls] of themes) {
 			await p.goto(pathToFileURL(join(out, file)).href);
 			await p.evaluate(src => window.drawRecipe(src, false), SAMPLE);
 			const bad = await p.evaluate(audit);
+			await p.evaluate(src => window.drawRecipe(src, true), SAMPLE);
+			bad.push(...(await p.evaluate(auditEdit)));
 			await p.locator('.rf').screenshot({ path: join(out, file.replace('.html', '.png')) });
 			await p.close();
 			failures += bad.length;
