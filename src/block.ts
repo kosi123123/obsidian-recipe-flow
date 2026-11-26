@@ -439,11 +439,23 @@ export class RecipeBlock extends MarkdownRenderChild implements SessionView, Hov
 		if (!reveal || !bottom || !bar) return;
 		const b = bar.getBoundingClientRect();
 		const over = bottom.getBoundingClientRect().bottom + 16 - b.top;
+		// The note scrolls inside its own pane in Obsidian, not the window.
+		const pane = this.#scrollParent();
 		const win = this.#root.win;
-		if (over > 0 && b.bottom >= win.innerHeight - 2) {
+		const edge = pane ? pane.getBoundingClientRect().bottom : win.innerHeight;
+		if (over > 0 && b.bottom >= edge - 2) {
 			const still = win.matchMedia('(prefers-reduced-motion: reduce)').matches;
-			win.scrollBy({ top: over, behavior: still ? 'auto' : 'smooth' });
+			(pane ?? win).scrollBy({ top: over, behavior: still ? 'auto' : 'smooth' });
 		}
+	}
+
+	/** The nearest ancestor that scrolls vertically: the note's pane in Obsidian. */
+	#scrollParent(): HTMLElement | null {
+		for (let el = this.#root.parentElement; el; el = el.parentElement) {
+			const oy = getComputedStyle(el).overflowY;
+			if ((oy === 'auto' || oy === 'scroll') && el.scrollHeight > el.clientHeight) return el;
+		}
+		return null;
 	}
 
 	// ---------- typing ----------
