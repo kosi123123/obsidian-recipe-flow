@@ -26,7 +26,7 @@ const READ_ONLY_HOSTS = '.markdown-embed, .internal-embed, .canvas-node';
 export class RecipeBlock extends MarkdownRenderChild implements SessionView {
 	private readonly root: HTMLElement;
 	private model: SpikeModel;
-	private s: Session | null = null;
+	private session: Session | null = null;
 	private statusEl: HTMLElement | null = null;
 	private statusTimer: number | null = null;
 	private readOnly = false;
@@ -54,6 +54,20 @@ export class RecipeBlock extends MarkdownRenderChild implements SessionView {
 	}
 
 	// ---------- session ----------
+
+	/**
+	 * The edit session, while this block still owns it. When Obsidian rebuilds a block,
+	 * the new one takes the session over, but Obsidian unloads the old one only later.
+	 * Until then the old block's listeners still fire, so they must find no session.
+	 */
+	private get s(): Session | null {
+		if (this.session && this.session.view !== this) this.session = null;
+		return this.session;
+	}
+
+	private set s(v: Session | null) {
+		this.session = v;
+	}
 
 	private lineStart(): number | null {
 		return this.ctx.getSectionInfo(this.containerEl)?.lineStart ?? null;
@@ -134,7 +148,9 @@ export class RecipeBlock extends MarkdownRenderChild implements SessionView {
 
 	private render(): void {
 		const scroller = this.root.querySelector<HTMLElement>('.rf-scroll');
-		const sx = scroller ? scroller.scrollLeft : (this.s?.scrollLeft ?? 0);
+		// A detached scroller reads 0. Only trust one that is in the document.
+		const live = scroller?.isConnected ? scroller : null;
+		const sx = live ? live.scrollLeft : (this.s?.scrollLeft ?? 0);
 		const editing = this.editing;
 		const m = this.model;
 		this.root.empty();
@@ -158,7 +174,7 @@ export class RecipeBlock extends MarkdownRenderChild implements SessionView {
 		const scroll = this.root.createDiv({ cls: 'rf-scroll' });
 		const wrap = scroll.createDiv({ cls: 'rf-wrap' });
 		renderTable(wrap, m, editing);
-		if (this.s) this.s.scrollLeft = sx;
+		if (this.s && live) this.s.scrollLeft = sx;
 		// Obsidian often hands over a detached element, where scrollLeft does nothing.
 		if (sx) this.afterAttach(() => (scroll.scrollLeft = sx));
 
@@ -232,7 +248,25 @@ export class RecipeBlock extends MarkdownRenderChild implements SessionView {
 		const sel = el.win.getSelection();
 		sel?.removeAllRanges();
 		sel?.addRange(range);
-		td?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+		if (td) this.reveal(td);
+	}
+
+	/**
+	 * Bring a cell into view without the jump back to the left edge. Browsers scroll a
+	 * sticky cell (the ingredient column) to where it would sit unstuck, which is column 0.
+	 */
+	private reveal(td: HTMLElement): void {
+		const sc = this.root.querySelector<HTMLElement>('.rf-scroll');
+		if (!sc) return;
+		const keep = sc.scrollLeft;
+		td.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+		sc.scrollLeft = keep;
+		if (td.hasClass('rf-i')) return;
+		const box = sc.getBoundingClientRect();
+		const r = td.getBoundingClientRect();
+		const stuck = td.parentElement?.querySelector<HTMLElement>('.rf-i')?.getBoundingClientRect().width ?? 0;
+		if (r.left < box.left + stuck) sc.scrollLeft -= box.left + stuck - r.left;
+		else if (r.right > box.right) sc.scrollLeft += r.right - box.right;
 	}
 
 	private startTyping(k: string): void {
@@ -317,7 +351,7 @@ export class RecipeBlock extends MarkdownRenderChild implements SessionView {
 			'pointerdown',
 			e => {
 				const s = this.s;
-				if (!s || root.contains(e.target as Node | null)) return;
+				if (!s || !root.isConnected || root.contains(e.target as Node | null)) return;
 				s.focused = false;
 				this.commitCaret();
 				void s.flush();
