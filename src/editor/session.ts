@@ -32,6 +32,12 @@ export class EditSession<T> {
 	pending = false;
 	savedAt = 0;
 	view: SessionView | null = null;
+	/** Undo and redo snapshots of the model, newest last. */
+	readonly undo: string[] = [];
+	readonly redo: string[] = [];
+	/** Snapshot taken when typing started, pushed to undo if the text changed. */
+	typingFrom: string | null = null;
+	typingOrig = '';
 	#timer: number | null = null;
 
 	readonly #store: SessionStore;
@@ -52,6 +58,13 @@ export class EditSession<T> {
 		this.#store = store;
 		this.#serialize = serialize;
 		this.#write = write;
+	}
+
+	/** Record the model as it was before an edit. Clears redo. Keeps the last 100. */
+	record(before: string): void {
+		this.undo.push(before);
+		if (this.undo.length > 100) this.undo.shift();
+		this.redo.length = 0;
 	}
 
 	/** The model changed. */

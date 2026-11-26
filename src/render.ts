@@ -41,6 +41,10 @@ export function related(L: Layout, k: string): Set<string> {
 }
 
 function fillCell(td: HTMLElement, c: Cell, o: TableOpts): void {
+	if (o.editing && c.kind === 'i') {
+		const grip = td.createSpan({ cls: 'rf-grip', attr: { 'aria-label': 'Reorder' } });
+		o.icon(grip, 'grip-vertical');
+	}
 	if (o.typing === c.k) {
 		td.createSpan({ cls: 'rf-txt', text: c.t });
 		return;
@@ -103,6 +107,21 @@ export function renderTable(parent: HTMLElement, L: Layout, G: (Cell | null)[][]
 			if (o.editing) td.tabIndex = 0;
 			fillCell(td, c, o);
 		}
+		// The lane: drag down it to combine rows into a new final step.
+		if (o.editing && r === 0) {
+			const lane = tr.createEl('td', { cls: 'rf-ghost rf-top0', attr: { 'aria-label': 'Drag down to combine rows' } });
+			lane.rowSpan = L.n;
+			const span = lane.createSpan();
+			o.icon(span, 'move-vertical');
+			span.createEl('em', { text: 'Drag to combine' });
+		}
+	}
+	if (o.editing) {
+		const td = body.createEl('tr', { cls: 'rf-addrow' }).createEl('td', { cls: 'rf-l0' });
+		td.colSpan = L.maxCol + 2;
+		const add = td.createEl('button', { cls: 'rf-add', attr: { 'data-act': 'add' } });
+		o.icon(add, 'plus');
+		add.appendText('Add ingredient');
 	}
 	return scroll;
 }
@@ -118,7 +137,13 @@ export interface HeadOpts {
 /** The block header. Returns the status element. */
 export function renderHead(parent: HTMLElement, o: HeadOpts): HTMLElement {
 	const head = parent.createDiv({ cls: 'rf-head' });
-	head.createDiv({ cls: 'rf-title', text: o.title || 'Untitled recipe' });
+	const title = head.createDiv({ cls: 'rf-title', text: o.title || (o.editing ? '' : 'Untitled recipe') });
+	if (o.editing) {
+		title.contentEditable = 'true';
+		title.spellcheck = false;
+		title.setAttribute('data-title', '');
+		title.setAttribute('aria-label', 'Recipe title');
+	}
 	head.createSpan({ cls: 'rf-meta', text: o.serves ? 'Serves ' + o.serves : '' });
 	const status = head.createSpan({ cls: 'rf-status' });
 	// Shown by CSS in embeds and canvas, and when the block can't be located.
