@@ -36,8 +36,9 @@ function bodyOf(lines: string[]): string {
 	return lines.slice(LINE + 1, close).join('\n');
 }
 
-function setup() {
-	const host = document.body.createDiv();
+function setup(opts: { embed?: boolean } = {}) {
+	const outer = document.body.createDiv({ cls: opts.embed ? 'markdown-embed' : '' });
+	const host = outer.createDiv();
 	let block: RecipeBlock | null = null;
 	const view = Object.assign(Object.create(MarkdownView.prototype) as MarkdownView, {
 		file: { path: 'n.md' },
@@ -51,18 +52,21 @@ function setup() {
 	};
 	const plugin = { app, sessions: new SessionStore() } as unknown as RecipeTablePlugin;
 
-	function mount(): void {
+	function mount(attachNow = false): void {
 		block?.unload();
 		host.empty();
-		const el = host.createDiv();
+		// Obsidian renders into a detached element and attaches it afterwards.
+		const el = document.createElement('div');
 		const ctx = {
 			sourcePath: 'n.md',
 			getSectionInfo: () => ({ lineStart: LINE, lineEnd: editor.lines.indexOf('```', LINE + 1), text: '' }),
 		} as unknown as MarkdownPostProcessorContext;
 		block = new RecipeBlock(plugin, bodyOf(editor.lines), el, ctx);
 		block.load();
+		if (attachNow) host.appendChild(el);
+		else queueMicrotask(() => host.appendChild(el));
 	}
-	mount();
+	mount(true);
 
 	const $ = <T extends HTMLElement>(sel: string) => host.querySelector<T>(sel);
 	const td = (k: string) => $(`td[data-k="${k}"]`);
@@ -116,7 +120,9 @@ describe('RecipeBlock save loop', () => {
 		expect(editor.writes).toBe(1);
 		expect(bodyOf(editor.lines)).toBe(['title: Test', '1 egg   | Whisk', '2 yolks | ^'].join('\n'));
 
-		// The block was rebuilt from the new text. Edit mode, selection and focus survive.
+		// The block was rebuilt from the new text and attached a moment later.
+		// Edit mode, selection and focus survive.
+		await vi.advanceTimersByTimeAsync(20);
 		expect($('.rf-editing')).not.toBeNull();
 		expect(td('1:0')?.textContent).toBe('2 yolks');
 		expect(td('1:1')?.classList.contains('rf-sel')).toBe(true);
@@ -165,11 +171,37 @@ describe('RecipeBlock save loop', () => {
 		type('Beat');
 		// Someone else edits the block source.
 		editor.lines[LINE + 1] = 'title: Changed';
-		mount();
+		mount(true);
 		expect($('.rf-title')?.textContent).toBe('Changed');
 		expect($('.rf-editing')).toBeNull();
 		await vi.advanceTimersByTimeAsync(IDLE_MS * 3);
 		expect(editor.writes).toBe(0);
+	});
+
+	it('keeps the horizontal scroll position across a write, even when it was set before editing', async () => {
+		const { $, td, type, key, editor } = setup();
+		const scroll = () => $('.rf-scroll');
+		const sc = scroll();
+		if (sc) sc.scrollLeft = 120;
+		$('[data-act=toggle]')?.click();
+		expect(scroll()?.scrollLeft).toBe(120);
+		td('0:1')?.click();
+		type('Beat');
+		key('Enter');
+		await vi.advanceTimersByTimeAsync(IDLE_MS + 100);
+		expect(editor.writes).toBe(1);
+		expect(scroll()?.isConnected).toBe(true);
+		expect(scroll()?.scrollLeft).toBe(120);
+	});
+
+	it('cannot enter edit mode inside an embed', () => {
+		const { $, td } = setup({ embed: true });
+		$('[data-act=toggle]')?.click();
+		expect($('.rf-editing')).toBeNull();
+		td('0:0')?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+		expect($('.rf-editing')).toBeNull();
+		expect($('.rf-ro')).not.toBeNull();
+		expect($('[data-act=toggle]')).toBeNull();
 	});
 
 	it('stops pointer and key events from reaching the editor while editing', () => {
