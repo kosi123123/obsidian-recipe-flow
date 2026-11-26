@@ -1,0 +1,393 @@
+// Scenarios for tests/e2e/run.mjs. Each gets a fresh page.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '../..');
+const SAMPLE = readFileSync(join(root, 'tests/fixtures.ts'), 'utf8')
+	.match(/SAMPLE_TEXT = \[([\s\S]*?)\]\.join/)[1]
+	.split('\n')
+	.map(l => l.trim())
+	.filter(l => l.startsWith("'"))
+	.map(l => l.replace(/^'|',?$/g, ''))
+	.join('\n');
+
+const IDLE = 1300;
+const load = (page, src = SAMPLE) => page.evaluate(s => window.e2e.load(s), src);
+const source = page => page.evaluate(() => window.e2e.source());
+const rowsOf = async page => (await source(page)).split('\n').filter(l => !/^(title|serves):/.test(l)).map(l => l.split(/(?<!\\)\|/).map(c => c.trim()));
+const norm = t => t.replace(/\s+/g, '');
+/** The cell whose text (spaces ignored) starts with `text`. */
+const cell = (page, text) =>
+	page.locator('td.rf-c').filter({ has: page.locator(':scope') }).and(page.locator(`td.rf-c`)).filter({ hasText: new RegExp('^\\s*' + text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '\\s*')) }).first();
+const pencil = page => page.click('.rf-head [data-act=toggle]');
+const typingKey = page => page.evaluate(() => document.activeElement?.closest('td')?.dataset.k ?? (document.activeElement?.hasAttribute('data-title') ? 'title' : null));
+const typingText = page => page.evaluate(() => document.activeElement?.closest('td')?.textContent ?? null);
+const selectedText = page => page.$$eval('td.rf-sel', tds => tds.map(t => t.textContent.trim()));
+const center = async loc => {
+	const b = await loc.boundingBox();
+	return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+};
+async function drag(page, from, to, steps = 8) {
+	await page.mouse.move(from.x, from.y);
+	await page.mouse.down();
+	await page.mouse.move(to.x, to.y, { steps });
+}
+const pill = page => page.locator('.rf-ovl').textContent();
+
+export const tests = [
+	{
+		name: 'typing: Enter adds the next ingredient, Backspace in an empty one deletes it',
+		async run(page) {
+			await load(page, 'title: T\na | Mix\nb | ^');
+			await pencil(page);
+			await cell(page, 'a').click();
+			await page.keyboard.press('End');
+			await page.keyboard.type('x');
+			await page.keyboard.press('Enter');
+			assert.equal(await typingText(page), '', 'a new empty ingredient takes the caret');
+			await page.keyboard.type('c');
+			await page.keyboard.press('Enter');
+			await page.keyboard.press('Backspace');
+			assert.equal(norm(await typingText(page)), 'c', 'the caret moves up to “c”');
+			await page.keyboard.press('Escape');
+			await page.waitForTimeout(50);
+			assert.equal(await source(page), 'title: T\nax | Mix\nc  | ^\nb  | ^');
+		},
+	},
+	{
+		name: 'typing: nothing is written while typing, then the idle timer writes',
+		async run(page) {
+			await load(page);
+			await pencil(page);
+			await cell(page, 'Dice').click();
+			await page.keyboard.type(' finely');
+			await page.waitForTimeout(IDLE * 2);
+			assert.equal(await page.evaluate(() => window.e2e.writes()), 0);
+			await page.keyboard.press('Tab');
+			assert.match(await typingText(page), /^Render until crisp/);
+			await page.keyboard.press('Enter');
+			await page.waitForTimeout(IDLE);
+			assert.equal(await page.evaluate(() => window.e2e.writes()), 1);
+			assert.match(await source(page), /Dice finely/);
+			assert.deepEqual(await selectedText(page), ['Render until crisp8 minmedium heat']);
+			assert.equal(await page.locator('.rf-status').textContent(), 'Saved');
+		},
+	},
+	{
+		name: 'keyboard: arrows move the selection, Delete removes it, undo and redo',
+		async run(page) {
+			await load(page);
+			await pencil(page);
+			await cell(page, 'Dice').click();
+			await page.keyboard.press('Enter');
+			for (const [key, want] of [
+				['ArrowRight', 'Render until crisp'],
+				['ArrowDown', 'Cook al dente'],
+				['ArrowLeft', 'Bring to a boil'],
+			]) {
+				await page.keyboard.press(key);
+				assert.match((await selectedText(page))[0] ?? '', new RegExp('^' + want));
+			}
+			await page.keyboard.press('Delete');
+			assert.equal(await cell(page, 'Bring to a boil').count(), 0);
+			await page.keyboard.press('Control+z');
+			assert.equal(await cell(page, 'Bring to a boil').count(), 1, 'undo restores the step');
+			await page.keyboard.press('Control+Shift+z');
+			assert.equal(await cell(page, 'Bring to a boil').count(), 0, 'redo removes it again');
+			await page.keyboard.press('Control+z');
+			await page.keyboard.press('Control+y');
+			assert.equal(await cell(page, 'Bring to a boil').count(), 0, 'Ctrl+Y redoes too');
+			await page.keyboard.press('Escape');
+			await page.keyboard.press('Escape');
+			await page.waitForTimeout(50);
+			assert.equal(await page.locator('.rf-editing').count(), 0, 'Esc clears the selection, then leaves edit mode');
+			assert.doesNotMatch(await source(page), /Bring to a boil/);
+		},
+	},
+	{
+		name: 'title: edit in place, Enter commits',
+		async run(page) {
+			await load(page);
+			await pencil(page);
+			await page.click('.rf-title');
+			await page.keyboard.press('Control+a');
+			await page.keyboard.type('Carbonara');
+			await page.keyboard.press('Enter');
+			await page.waitForTimeout(IDLE);
+			assert.match(await source(page), /^title: Carbonara$/m);
+			await page.keyboard.press('Control+z');
+			assert.equal(await page.locator('.rf-title').textContent(), 'Spaghetti carbonara');
+		},
+	},
+	{
+		name: 'combine: drag across cells shows the expanded range, then types the new step',
+		async run(page) {
+			await load(page);
+			await pencil(page);
+			await drag(page, await center(cell(page, '1 egg')), await center(cell(page, 'Black pepper')));
+			assert.equal(await pill(page), 'Combine 3 rows');
+			await page.mouse.up();
+			assert.equal(await typingText(page), '');
+			await page.keyboard.type('Beat');
+			await page.keyboard.press('Escape');
+			await page.waitForTimeout(50);
+			const rows = await rowsOf(page);
+			assert.deepEqual(rows.slice(5).map(r => r[1]), ['Beat', '^', '^']);
+			// “Whisk” contains the new step, so it moves one column right.
+			assert.deepEqual(rows[4]?.slice(1, 3), ['<', 'Whisk']);
+		},
+	},
+	{
+		name: 'combine: the range expands so no step is split',
+		async run(page) {
+			await load(page);
+			await pencil(page);
+			await drag(page, await center(cell(page, '20 g salt')), await center(cell(page, '3 egg yolks')));
+			assert.equal(await pill(page), 'Combine 8 rows');
+			await page.mouse.up();
+		},
+	},
+	{
+		name: 'lane: dragging down the lane adds a new final step',
+		async run(page) {
+			await load(page);
+			await pencil(page);
+			const lane = page.locator('.rf-ghost');
+			const b = await lane.boundingBox();
+			await drag(page, { x: b.x + b.width / 2, y: b.y + 10 }, { x: b.x + b.width / 2, y: b.y + b.height - 10 });
+			assert.equal(await pill(page), 'Combine 8 rows');
+			await page.mouse.up();
+			await page.keyboard.type('Serve');
+			await page.keyboard.press('Escape');
+			await page.waitForTimeout(50);
+			const rows = await rowsOf(page);
+			assert.equal(rows[0]?.at(-1), 'Serve');
+			assert.equal(await page.locator('td.rf-final').textContent(), 'Serve');
+		},
+	},
+	{
+		name: 'resize: grow a step with its handle',
+		async run(page) {
+			await load(page);
+			await pencil(page);
+			await cell(page, 'Bring to a boil').click();
+			await page.keyboard.press('Enter');
+			const h = page.locator('.rf-h[data-h=bottom]');
+			await drag(page, await center(h), await center(cell(page, '320 g spaghetti')));
+			assert.equal(await pill(page), '3 rows');
+			await page.mouse.up();
+			await page.waitForTimeout(IDLE);
+			const rows = await rowsOf(page);
+			assert.equal(rows[3]?.[1], '^', 'spaghetti is now inside “Bring to a boil”');
+		},
+	},
+	{
+		name: 'resize: pulling in whole steps is labelled',
+		async run(page) {
+			await load(page);
+			await pencil(page);
+			await cell(page, 'Dice').click();
+			await page.keyboard.press('Enter');
+			await drag(page, await center(page.locator('.rf-h[data-h=bottom]')), await center(cell(page, '20 g salt')));
+			assert.equal(await pill(page), '4 rows, pulls in “Cook al dente”');
+			assert.equal(await page.locator('.rf-ov.bad').count(), 0);
+			await page.mouse.up();
+		},
+	},
+	{
+		name: 'resize: a resize that would split a step turns red and changes nothing',
+		async run(page) {
+			await load(page);
+			await pencil(page);
+			await cell(page, 'Toss together').click();
+			await page.keyboard.press('Enter');
+			const before = await source(page);
+			await drag(page, await center(page.locator('.rf-h[data-h=bottom]')), await center(cell(page, '2 l water')));
+			assert.equal(await pill(page), 'Would split “Bring to a boil”');
+			assert.equal(await page.locator('.rf-ov.bad').count(), 1);
+			await page.mouse.up();
+			await page.waitForTimeout(IDLE);
+			assert.equal(await source(page), before);
+		},
+	},
+	{
+		name: 'grip: reorder within a step, refuse a move that splits one',
+		async run(page) {
+			await load(page);
+			await pencil(page);
+			const grip = text => cell(page, text).locator('.rf-grip');
+			const water = await cell(page, '2 l water').boundingBox();
+			await drag(page, await center(grip('20 g salt')), { x: water.x + 20, y: water.y + 4 });
+			assert.equal(await page.locator('.rf-ins.bad').count(), 0);
+			await page.mouse.up();
+			await page.waitForTimeout(IDLE);
+			assert.deepEqual((await rowsOf(page)).slice(1, 3).map(r => r[0]), ['20 g salt', '2 l water']);
+
+			const egg = await cell(page, '1 egg').boundingBox();
+			await drag(page, await center(grip('150 g guanciale')), { x: egg.x + 20, y: egg.y + 4 });
+			assert.equal(await page.locator('.rf-ins.bad').count(), 1, 'the insertion line turns red');
+			const before = await source(page);
+			await page.mouse.up();
+			await page.waitForTimeout(IDLE);
+			assert.equal(await source(page), before);
+		},
+	},
+	{
+		name: 'toolbar: shift-click selects, Combine shows a count, Time and Temp add chips',
+		async run(page) {
+			await load(page);
+			await pencil(page);
+			await cell(page, '3 egg yolks').click({ modifiers: ['Shift'] });
+			await cell(page, '1 egg').click({ modifiers: ['Shift'] });
+			assert.equal(await page.locator('[data-act=combine] .rf-n').textContent(), '2');
+			await page.click('[data-act=combine]');
+			await page.keyboard.type('Mix');
+			await page.keyboard.press('Escape');
+			await page.click('[data-act=time]');
+			await page.keyboard.type('2');
+			await page.keyboard.press('Escape');
+			await page.click('[data-act=temp]');
+			await page.keyboard.type('20');
+			await page.keyboard.press('Escape');
+			await page.waitForTimeout(50);
+			assert.match(await source(page), /Mix \[2 min\] \[20 °C\]/);
+			const chips = await page.$$eval('td.rf-sel .rf-chip', c => c.map(x => [x.textContent, x.classList.contains('rf-temp')]));
+			assert.deepEqual(chips, [
+				['2 min', false],
+				['20 °C', true],
+			]);
+			await page.click('[data-act=time]');
+			await page.keyboard.press('Escape');
+			await page.waitForTimeout(50);
+			assert.match(await source(page), /Mix \[2 min\] \[20 °C\]/, 'Time with a chip already there just edits');
+		},
+	},
+	{
+		name: 'toolbar: an empty chip disappears when editing ends',
+		async run(page) {
+			await load(page);
+			await pencil(page);
+			await cell(page, 'Whisk').click();
+			await page.keyboard.press('Enter');
+			await page.click('[data-act=time]');
+			await page.keyboard.press('Escape');
+			await page.waitForTimeout(50);
+			assert.match(await source(page), /\| Whisk +\|/);
+		},
+	},
+	{
+		name: 'toolbar: buttons are enabled by the selection',
+		async run(page) {
+			await load(page);
+			await pencil(page);
+			const disabled = () => page.$$eval('.rf-bar button:disabled', b => b.map(x => x.dataset.act));
+			assert.deepEqual(await disabled(), ['combine', 'edit', 'time', 'temp', 'del', 'undo', 'redo']);
+			await cell(page, '1 egg').click({ modifiers: ['Shift'] });
+			assert.deepEqual(await disabled(), ['time', 'temp', 'undo', 'redo']);
+		},
+	},
+	// The block is 32 px narrower than the window (16 px gutters). Thresholds: 560, 440, 400.
+	...[
+		[700, ['Ingredient', 'Combine', 'Edit text', 'Time', 'Temp', 'Delete', 'Done']],
+		[520, ['Combine']],
+		[460, ['Combine']],
+		[420, []],
+	].map(([width, labels]) => ({
+		name: `toolbar in a ${width - 32} px block shows labels: ${labels.join(', ') || 'none'}`,
+		width,
+		async run(page) {
+			await load(page);
+			await pencil(page);
+			const shown = await page.$$eval('.rf-bar button span:not(.rf-n)', s => s.filter(x => x.offsetParent).map(x => x.textContent));
+			assert.deepEqual(shown, labels);
+			const hidden = await page.$$eval('.rf-bar button', b => b.filter(x => !x.offsetParent).map(x => x.dataset.act));
+			assert.deepEqual(hidden, width - 32 < 440 ? ['edit', 'redo'] : []);
+		},
+	})),
+	{
+		name: 'empty state: add a first ingredient and keep going with Enter',
+		async run(page) {
+			await load(page, 'title: Toast');
+			await page.click('.rf-empty');
+			await page.keyboard.type('1 slice bread');
+			await page.keyboard.press('Enter');
+			await page.keyboard.type('Butter');
+			await page.keyboard.press('Escape');
+			await page.waitForTimeout(50);
+			assert.equal(await source(page), 'title: Toast\n1 slice bread\nButter');
+		},
+	},
+	{
+		name: 'touch: tap selects, tapping the only selected cell types',
+		touch: true,
+		async run(page) {
+			await load(page);
+			await pencil(page);
+			await cell(page, 'Dice').tap();
+			assert.deepEqual(await selectedText(page), ['Dice']);
+			assert.equal(await typingKey(page), null);
+			await cell(page, 'Whisk').tap();
+			assert.equal((await selectedText(page)).length, 2);
+			await cell(page, 'Whisk').tap();
+			await cell(page, 'Dice').tap();
+			await cell(page, 'Dice').tap();
+			assert.equal(norm(await typingText(page)), 'Dice');
+		},
+	},
+	{
+		name: 'touch: long-press then drag combines rows',
+		touch: true,
+		async run(page, ctx) {
+			await load(page);
+			await pencil(page);
+			const cdp = await ctx.newCDPSession(page);
+			const a = await center(cell(page, '1 egg'));
+			const b = await center(cell(page, 'Black pepper'));
+			const touch = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [{ x: p.x, y: p.y }] : [] });
+			await touch('touchStart', a);
+			await page.waitForTimeout(450);
+			for (let i = 1; i <= 6; i++) await touch('touchMove', { x: a.x, y: a.y + ((b.y - a.y) * i) / 6 });
+			assert.equal(await pill(page), 'Combine 3 rows');
+			await touch('touchEnd');
+			await page.waitForTimeout(50);
+			assert.equal(await typingText(page), '');
+		},
+	},
+	{
+		name: 'touch: a quick swipe scrolls instead of combining',
+		touch: true,
+		async run(page, ctx) {
+			await load(page);
+			await pencil(page);
+			const cdp = await ctx.newCDPSession(page);
+			const a = await center(cell(page, '1 egg'));
+			const touch = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [{ x: p.x, y: p.y }] : [] });
+			await touch('touchStart', a);
+			for (let i = 1; i <= 5; i++) await touch('touchMove', { x: a.x, y: a.y - i * 20 });
+			await touch('touchEnd');
+			await page.waitForTimeout(500);
+			assert.equal(await page.locator('.rf-ov').count(), 0);
+			assert.equal(await page.evaluate(() => window.e2e.writes()), 0);
+		},
+	},
+	{
+		name: 'touch: the table keeps its sideways scroll through a save',
+		touch: true,
+		async run(page) {
+			await load(page);
+			await pencil(page);
+			await page.evaluate(() => {
+				document.querySelector('.rf-scroll').scrollLeft = 150;
+			});
+			await cell(page, 'Toss together').tap();
+			await cell(page, 'Toss together').tap();
+			await page.keyboard.type('!');
+			await page.touchscreen.tap(5, 5);
+			await page.waitForTimeout(200);
+			assert.equal(await page.evaluate(() => window.e2e.writes()), 1);
+			assert.equal(await page.evaluate(() => document.querySelector('.rf-scroll').scrollLeft), 150);
+		},
+	},
+];
