@@ -46,14 +46,6 @@ export class RecipeBlock extends MarkdownRenderChild implements SessionView {
 		this.restoreSession();
 		this.bindEvents();
 		this.render();
-		// Reading view may hand us a detached element. Check where we live once attached.
-		const raf = this.root.win.requestAnimationFrame(() => {
-			if (this.root.closest(READ_ONLY_HOSTS) && !this.s) {
-				this.readOnly = true;
-				this.render();
-			}
-		});
-		this.register(() => this.root.win.cancelAnimationFrame(raf));
 	}
 
 	override onunload(): void {
@@ -86,7 +78,9 @@ export class RecipeBlock extends MarkdownRenderChild implements SessionView {
 
 	private startEditing(focusCell?: string): void {
 		if (this.s?.editing) return;
-		const line = this.readOnly ? null : this.lineStart();
+		// Embeds and canvas get the pencil hidden by CSS, so this check is a backstop.
+		// It runs on click, when the block is surely attached.
+		const line = this.readOnly || this.root.closest(READ_ONLY_HOSTS) ? null : this.lineStart();
 		if (line === null) {
 			this.readOnly = true;
 			this.render();
@@ -145,14 +139,15 @@ export class RecipeBlock extends MarkdownRenderChild implements SessionView {
 		const m = this.model;
 		this.root.empty();
 		this.root.toggleClass('rf-editing', editing);
+		this.root.toggleClass('rf-ro', this.readOnly);
 
 		const head = this.root.createDiv({ cls: 'rf-head' });
 		head.createDiv({ cls: 'rf-title', text: m.title || 'Untitled recipe' });
 		head.createSpan({ cls: 'rf-meta', text: m.serves ? 'Serves ' + m.serves : '' });
 		this.statusEl = head.createSpan({ cls: 'rf-status' });
-		if (this.readOnly) {
-			head.createSpan({ cls: 'rf-hint', text: 'Open note to edit' });
-		} else {
+		// Shown by CSS in embeds and canvas, and when the block can't be located.
+		head.createSpan({ cls: 'rf-hint', text: 'Open note to edit' });
+		if (!this.readOnly) {
 			const btn = head.createEl('button', {
 				cls: 'rf-icon',
 				attr: { 'data-act': 'toggle', 'aria-label': editing ? 'Done editing' : 'Edit recipe' },
@@ -163,7 +158,9 @@ export class RecipeBlock extends MarkdownRenderChild implements SessionView {
 		const scroll = this.root.createDiv({ cls: 'rf-scroll' });
 		const wrap = scroll.createDiv({ cls: 'rf-wrap' });
 		renderTable(wrap, m, editing);
-		if (sx) scroll.scrollLeft = sx;
+		if (this.s) this.s.scrollLeft = sx;
+		// Obsidian often hands over a detached element, where scrollLeft does nothing.
+		if (sx) this.afterAttach(() => (scroll.scrollLeft = sx));
 
 		if (editing) {
 			const bar = this.root.createDiv({ cls: 'rf-bar', attr: { role: 'toolbar', 'aria-label': 'Edit recipe' } });
@@ -177,8 +174,22 @@ export class RecipeBlock extends MarkdownRenderChild implements SessionView {
 		const s = this.s;
 		if (s?.pending) this.showStatus('editing');
 		else if (s && Date.now() - s.savedAt < SAVED_MS) this.showStatus('saved', undefined, SAVED_MS - (Date.now() - s.savedAt));
-		if (s?.caret) this.focusCaret(s.caret.cell, s.caret.offset);
-		else if (s?.focused && s.selected.length === 1 && s.selected[0]) this.td(s.selected[0])?.focus({ preventScroll: true });
+		const caret = s?.caret;
+		const one = s?.focused && s.selected.length === 1 ? s.selected[0] : undefined;
+		if (caret) this.afterAttach(() => this.focusCaret(caret.cell, caret.offset));
+		else if (one) this.afterAttach(() => this.td(one)?.focus({ preventScroll: true }));
+	}
+
+	/** Run now if the block is in the document, otherwise on a later frame once it is. */
+	private afterAttach(fn: () => void, tries = 30): void {
+		if (this.root.isConnected) {
+			fn();
+			return;
+		}
+		if (tries <= 0) return;
+		const win = this.root.win;
+		const id = win.requestAnimationFrame(() => this.afterAttach(fn, tries - 1));
+		this.register(() => win.cancelAnimationFrame(id));
 	}
 
 	showStatus(status: Status, text?: string, ms?: number): void {

@@ -36,4 +36,5 @@ Run the command "Recipe table: Insert sample recipe" in a note. Then, in Live Pr
 8. Press Cmd/Ctrl+Z in the note after leaving edit mode. Obsidian's own undo reverts the last write.
 9. While editing, clicks and keys inside the block must not move the editor cursor into the code block.
 10. Scroll the table sideways on the phone, then edit a cell. The scroll position holds after the save.
-11. Embed the note in another note (`![[note]]`). The embed shows "Open note to edit" and no pencil.
+11. Embed the note in another note (`![[note]]`). The embed shows "Open note to edit" and no pencil, and double-click does nothing.
+12. In Live Preview, hover the block. Only the plugin's pencil shows, not Obsidian's own edit-block button.

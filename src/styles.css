@@ -8,7 +8,11 @@
 .rf-title[contenteditable]{padding:2px 6px;margin:-2px -6px;cursor:text}
 .rf-title[contenteditable]:hover{background:var(--background-modifier-hover)}
 .rf-title[contenteditable]:focus{box-shadow:0 0 0 2px var(--interactive-accent);background:none}
-.rf-hint{margin-left:auto;padding-right:8px;font-size:12px;color:var(--text-faint);white-space:nowrap}
+.rf-hint{display:none;padding-right:8px;font-size:12px;color:var(--text-faint);white-space:nowrap}
+.rf-ro .rf-hint,.markdown-embed .rf .rf-hint{display:inline}
+.markdown-embed .rf .rf-icon{display:none}
+/* Obsidian's own "edit block" button overlaps the pencil in Live Preview. */
+.cm-embed-block:has(> .block-language-recipe) > .edit-block-button,.block-language-recipe ~ .edit-block-button{display:none}
 .rf-meta{color:var(--text-muted);font-size:13px;white-space:nowrap}
 .rf-status{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-muted);opacity:0;transition:opacity .2s;white-space:nowrap}
 .rf-status::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--text-faint)}
@@ -92,7 +96,6 @@
 .rf-bar{overflow-x:auto}
 .rf-bar button span:not(.rf-n){display:none}
 .rf-bar button[data-act=combine] span:not(.rf-n){display:inline}
-.rf-hint{margin-left:auto;padding-right:8px;font-size:12px;color:var(--text-faint);white-space:nowrap}
 .rf-meta{display:none}
 }
 .rf-h:hover{background:var(--interactive-accent)}
