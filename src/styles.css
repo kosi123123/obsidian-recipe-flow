@@ -98,9 +98,11 @@
 .rf-bar button{height:44px;min-width:44px}
 .rf-icon{width:44px;height:44px}
 .rf-h{width:44px;height:12px;margin-left:-22px}
-.rf-h::before{inset:-14px -8px}
-.rf-grip{width:28px;height:40px;left:2px}
-.rf-editing .rf-t td.rf-i{padding-left:34px}
+.rf-h::before{inset:-18px -10px}
+.rf-add{height:44px}
+.rf-grip{left:0;top:0;bottom:0;width:34px;height:auto;transform:none}
+.rf-grip::before{content:"";position:absolute;inset:0 -10px 0 0}
+.rf-editing .rf-t td.rf-i{padding-left:34px;height:45px}
 }
 @container (max-width:560px){
 .rf{--rf-px:11px;--rf-py:9px}
