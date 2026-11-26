@@ -26,18 +26,22 @@ ${themeCss}
 body{--radius-m:8px;--radius-s:6px;margin:0;background:var(--background-primary);color:var(--text-normal);font:16px/1.6 "DejaVu Sans",sans-serif}
 *{box-sizing:border-box;min-width:0}
 .svg-icon{width:var(--icon-size);height:var(--icon-size)}
+#pane{height:100vh;overflow-y:auto}
 #host{max-width:760px;margin:24px auto;padding:0 16px}
 pre{font:12px monospace;margin:16px}
 </style><link rel="stylesheet" href="styles.css"></head>
-<body class="theme-light"><div id="host"></div><pre id="src"></pre><script src="page.js"></script></body></html>`,
+<body class="theme-light"><div id="pane"><div id="host"></div><pre id="src"></pre></div><script src="page.js"></script></body></html>`,
 );
 
 const filter = process.argv[2];
 const browser = await chromium.launch();
 let failed = 0;
-for (const t of tests) {
+// Touch scenarios run on each phone shape. Chromium only: WebKit (iOS) needs a real device.
+const PHONES = ['iPhone 13', 'iPhone 13 landscape', 'Pixel 7'];
+const runs = tests.flatMap(t => (t.touch ? PHONES.map(d => ({ ...t, device: d, name: `${t.name} [${d}]` })) : [t]));
+for (const t of runs) {
 	if (filter && !t.name.includes(filter)) continue;
-	const ctx = await browser.newContext(t.touch ? { ...devices['iPhone 13'] } : { viewport: { width: t.width ?? 1000, height: 900 } });
+	const ctx = await browser.newContext(t.device ? { ...devices[t.device] } : { viewport: { width: t.width ?? 1000, height: 900 } });
 	const page = await ctx.newPage();
 	const errors = [];
 	page.on('pageerror', e => errors.push(String(e)));
