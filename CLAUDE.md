@@ -18,7 +18,7 @@ Owner: K. Works on desktop and phone (Obsidian mobile gets heavy use, so mobile 
 ## Non-negotiables
 
 1. **Looks great and polished.** Match the prototype pixel for pixel in spacing, states and motion. If something in Obsidian forces a change, keep the intent and tell K.
-2. **Lightweight.** Zero runtime dependencies, vanilla TypeScript and DOM. `main.js` under 30 KB minified, `styles.css` under 5 KB. Render under 1 ms for 30 ingredients. No work at startup beyond registering the processor and commands. No vault scans, no file watchers.
+2. **Lightweight.** Zero runtime dependencies, vanilla TypeScript and DOM. `main.js` under 30 KB minified, `styles.css` under 10 KB minified (raised from 5 KB by K on 2026-11-26, since the approved prototype styles alone are 9.2 KB). Render under 1 ms for 30 ingredients. No work at startup beyond registering the processor and commands. No vault scans, no file watchers.
 3. **Mobile works fully.** iPhone and Android, portrait and landscape, light and dark.
 4. **The note stays plain text** and readable without the plugin.
 
