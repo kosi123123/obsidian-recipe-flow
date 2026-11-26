@@ -167,6 +167,9 @@ Obsidian rebuilds the block whenever its text changes. That would destroy focus 
 - Keep the edit session (edit mode, selection, the cell being edited and its caret position, the undo stack) in a plugin-level map keyed by file path and block start line. When the processor runs again, restore the session and focus.
 - Skip the rebuild work when the new text equals the plugin's last write.
 - Check whether `getSectionInfo` returns null for embeds and canvas. In that case render read-only with a small "Open note to edit" hint.
+  - Decided: embeds, canvas and hover previews render read-only. The pencil is hidden by CSS under `.markdown-embed`, since Obsidian often renders the block before it is attached. Entering edit mode checks again on click.
+- Decided (K, 2026-11-26): hide Obsidian's own Live Preview edit-block button on recipe blocks (`.cm-lang-recipe > .embed-actions`). It overlapped the pencil.
+- Obsidian does not unload a block's `MarkdownRenderChild` when Live Preview rebuilds the widget, and the processor runs on a detached element. A block acts on the session only while `session.view` is itself, and focus and scroll restore wait until the block is attached.
 - In Live Preview, stop `pointerdown` and `keydown` from inside the block reaching CodeMirror, so clicks don't move the editor cursor into the code block.
 
 - Keep the table's horizontal scroll position across every re-render. The prototype lost it at first, which made steps scroll out of reach on phones.
