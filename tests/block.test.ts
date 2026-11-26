@@ -86,6 +86,13 @@ function setup(opts: { embed?: boolean; body?: string[] } = {}) {
 	const keyOf = (text: string) =>
 		[...host.querySelectorAll<HTMLElement>('td[data-k]')].find(t => t.textContent?.replace(/\s/g, '') === text.replace(/\s/g, ''))?.dataset.k ?? 'missing';
 	const td = (k: string) => $(`td[data-k="${k}"]`);
+	/** A mouse click as the block sees it: pointerdown then pointerup, no movement. */
+	const press = (k: string, init: PointerEventInit = {}) => {
+		const el = td(k);
+		const o = { bubbles: true, pointerType: 'mouse', pointerId: 1, button: 0, clientX: 5, clientY: 5, ...init };
+		el?.dispatchEvent(new PointerEvent('pointerdown', o));
+		el?.dispatchEvent(new PointerEvent('pointerup', o));
+	};
 	const key = (k: string, opts: KeyboardEventInit = {}) =>
 		document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, ...opts }));
 	const type = (text: string) => {
@@ -93,7 +100,7 @@ function setup(opts: { embed?: boolean; body?: string[] } = {}) {
 		el.textContent = text;
 		el.dispatchEvent(new Event('input', { bubbles: true }));
 	};
-	return { host, editor, plugin, $, td, key, type, mount, stale, keyOf, opened, hovers };
+	return { host, editor, plugin, $, td, key, type, mount, stale, keyOf, opened, hovers, press };
 }
 
 describe('RecipeBlock save loop', () => {
@@ -114,13 +121,13 @@ describe('RecipeBlock save loop', () => {
 	});
 
 	it('types, waits while typing, writes after commit and idle, and keeps edit state', async () => {
-		const { $, td, key, type, editor, keyOf } = setup();
+		const { $, td, press, key, type, editor, keyOf } = setup();
 		const E = keyOf('1 egg');
 		const W = keyOf('Whisk');
 		$('[data-act=toggle]')?.click();
 		expect($('.rf-editing')).not.toBeNull();
 
-		td(E)?.click();
+		press(E);
 		expect(document.activeElement?.closest('td')?.dataset.k).toBe(E);
 		expect(td(E)?.textContent).toBe('1 egg');
 		type('2 eggs');
@@ -150,9 +157,9 @@ describe('RecipeBlock save loop', () => {
 	});
 
 	it('Esc while typing writes at once and tidies empty chips', async () => {
-		const { $, td, key, type, editor, keyOf } = setup();
+		const { $, press, key, type, editor, keyOf } = setup();
 		$('[data-act=toggle]')?.click();
-		td(keyOf('Whisk'))?.click();
+		press(keyOf('Whisk'));
 		type('Beat [ min]');
 		key('Escape');
 		await vi.advanceTimersByTimeAsync(0);
@@ -163,9 +170,9 @@ describe('RecipeBlock save loop', () => {
 	});
 
 	it('a click outside the block writes', async () => {
-		const { $, td, type, editor, keyOf } = setup();
+		const { $, press, type, editor, keyOf } = setup();
 		$('[data-act=toggle]')?.click();
-		td(keyOf('Whisk'))?.click();
+		press(keyOf('Whisk'));
 		type('Beat');
 		document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
 		await vi.advanceTimersByTimeAsync(0);
@@ -173,9 +180,9 @@ describe('RecipeBlock save loop', () => {
 	});
 
 	it('Done writes, leaves edit mode and drops the session', async () => {
-		const { $, td, type, editor, plugin, keyOf } = setup();
+		const { $, press, type, editor, plugin, keyOf } = setup();
 		$('[data-act=toggle]')?.click();
-		td(keyOf('Whisk'))?.click();
+		press(keyOf('Whisk'));
 		type('Beat');
 		$('.rf-done')?.click();
 		await vi.advanceTimersByTimeAsync(0);
@@ -185,9 +192,9 @@ describe('RecipeBlock save loop', () => {
 	});
 
 	it('does not write when the note changed underneath, and re-renders from the note', async () => {
-		const { $, td, type, editor, mount, keyOf } = setup();
+		const { $, press, type, editor, mount, keyOf } = setup();
 		$('[data-act=toggle]')?.click();
-		td(keyOf('Whisk'))?.click();
+		press(keyOf('Whisk'));
 		type('Beat');
 		// Someone else edits the block source.
 		editor.lines[LINE + 1] = 'title: Changed';
@@ -199,13 +206,13 @@ describe('RecipeBlock save loop', () => {
 	});
 
 	it('keeps the horizontal scroll position across a write, even when it was set before editing', async () => {
-		const { $, td, type, key, editor, keyOf } = setup();
+		const { $, press, type, key, editor, keyOf } = setup();
 		const scroll = () => $('.rf-scroll');
 		const sc = scroll();
 		if (sc) sc.scrollLeft = 120;
 		$('[data-act=toggle]')?.click();
 		expect(scroll()?.scrollLeft).toBe(120);
-		td(keyOf('Whisk'))?.click();
+		press(keyOf('Whisk'));
 		type('Beat');
 		key('Enter');
 		await vi.advanceTimersByTimeAsync(IDLE_MS + 100);
@@ -215,12 +222,12 @@ describe('RecipeBlock save loop', () => {
 	});
 
 	it('ignores a stale block that Obsidian has not unloaded yet', async () => {
-		const { $, td, type, key, editor, stale, keyOf } = setup();
+		const { $, td, press, type, key, editor, stale, keyOf } = setup();
 		const Y = keyOf('1 yolk');
 		const sc = $('.rf-scroll');
 		if (sc) sc.scrollLeft = 80;
 		$('[data-act=toggle]')?.click();
-		td(keyOf('Whisk'))?.click();
+		press(keyOf('Whisk'));
 		type('Beat');
 		key('Enter');
 		await vi.advanceTimersByTimeAsync(IDLE_MS + 20);
@@ -229,7 +236,7 @@ describe('RecipeBlock save loop', () => {
 
 		// Start typing in the rebuilt block. Taps inside it reach the stale block's
 		// document listener too, which must not end typing or write.
-		td(Y)?.click();
+		press(Y);
 		type('2 yolks');
 		td(Y)?.dispatchEvent(new Event('pointerdown', { bubbles: true }));
 		await vi.advanceTimersByTimeAsync(IDLE_MS * 3);
