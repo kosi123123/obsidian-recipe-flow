@@ -1,4 +1,4 @@
-import { Plugin } from 'obsidian';
+import { Plugin, type Editor } from 'obsidian';
 import { RecipeBlock } from './block';
 import { SessionStore } from './editor/session';
 import { LANG } from './fence';
@@ -17,6 +17,12 @@ Black pepper, coarse     | ^               | ^                                  
 \`\`\`
 `;
 
+/** Insert a block at the cursor, on a line of its own. */
+function insert(editor: Editor, block: string): void {
+	const cur = editor.getCursor();
+	editor.replaceRange((cur.ch === 0 ? '' : '\n') + block, cur);
+}
+
 export default class RecipeTablePlugin extends Plugin {
 	readonly sessions = new SessionStore();
 
@@ -25,13 +31,14 @@ export default class RecipeTablePlugin extends Plugin {
 			ctx.addChild(new RecipeBlock(this, source, el, ctx));
 		});
 		this.addCommand({
+			id: 'insert-recipe',
+			name: 'Insert empty recipe',
+			editorCallback: editor => insert(editor, `\`\`\`${LANG}\ntitle: New recipe\n\`\`\`\n`),
+		});
+		this.addCommand({
 			id: 'insert-sample',
 			name: 'Insert sample recipe',
-			editorCallback: editor => {
-				const cur = editor.getCursor();
-				const prefix = cur.ch === 0 ? '' : '\n';
-				editor.replaceRange(prefix + SAMPLE, cur);
-			},
+			editorCallback: editor => insert(editor, SAMPLE),
 		});
 	}
 

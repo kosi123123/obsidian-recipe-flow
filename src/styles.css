@@ -38,7 +38,7 @@
 .rf-scroll{overflow-x:auto;overscroll-behavior-x:contain}
 .rf-wrap{position:relative;width:fit-content;min-width:100%}
 .rf-t{width:100%;border-collapse:separate;border-spacing:0}
-.rf-t td{padding:var(--rf-py) var(--rf-px);border-left:1px solid var(--background-modifier-border);border-top:1px solid var(--background-modifier-border);vertical-align:middle;transition:background-color .12s ease,box-shadow .12s ease}
+.rf-t td{padding:var(--rf-py) var(--rf-px);border-left:1px solid var(--background-modifier-border);border-top:1px solid var(--background-modifier-border);vertical-align:middle}
 .rf-t td.rf-l0{border-left:0}
 .rf-t td.rf-top0{border-top:0}
 .rf-i{position:sticky;left:0;z-index:1;background:var(--background-primary);min-width:8.5em;max-width:15em}
@@ -122,6 +122,7 @@
 .rf-bar button[data-act=combine] span:not(.rf-n){display:none}
 }
 @media (prefers-reduced-motion:no-preference){
+.rf-t td{transition:background-color .12s ease,box-shadow .12s ease}
 .rf-born>*{animation:rf-born .2s cubic-bezier(.2,.8,.3,1)}
 .rf-ov{transition:top .08s ease,height .08s ease}
 @keyframes rf-born{from{opacity:0;transform:scale(.92)}}
@@ -129,5 +130,6 @@
 @media print{
 .rf-bar,.rf-icon,.rf-status,.rf-ghost,.rf-addrow,.rf-grip{display:none}
 .rf,.rf-t td{border-color:#000;background:none}
+.rf-chip{background:none;padding:0}
 .rf-i{position:static}
 }
