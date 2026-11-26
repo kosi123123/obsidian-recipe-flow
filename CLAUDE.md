@@ -9,7 +9,9 @@ Owner: K. Works on desktop and phone (Obsidian mobile gets heavy use, so mobile 
 - Planning and the design prototype are done and approved.
 - `prototype/` holds the approved reference: `index.html` (open in a browser), `model.js`, `ui.js`, `plugin.css`.
 - Hosted version of the prototype: https://claude.ai/artifact/5GQcmv1GycjC1A5zxNjVbu
-- Build step 1 is done (scaffold, save loop spike). `src/spike-table.ts` is a throwaway naive grid that steps 2 to 4 replace.
+- Build steps 1 to 4 are done: scaffold and save loop, `grid.ts`, `model.ts`, read-only render. Typing in cells works with the step 1 keys (Enter, Esc, Tab); the rest of step 5 is next.
+- `node tests/visual/compare.mjs` renders the sample with the plugin's renderer and with `prototype/index.html` in Chromium, light and dark, at 1280 and 390 px, and compares every cell's box, background and weight. It also times layout + DOM for 30 ingredients × 8 step columns against the 1 ms budget. Run it after any change to `render.ts`, `inline.ts` or `styles.css`.
+- Internal class members use `#private` names so esbuild shortens them; TypeScript `private` names stay at full length in `main.js`.
 - `src/styles.css` is the source; the build writes a minified `styles.css` at the root. Root `main.js` and `styles.css` are build output and not committed.
 - `src/fence.ts` (pure fence location and body replacement) and `src/block.ts` (the `MarkdownRenderChild` per block) sit beside the files listed under Architecture.
 - Tests mock Obsidian's runtime through `tests/obsidian-shim.ts` (aliased as `obsidian` in `vitest.config.ts`).

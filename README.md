@@ -2,7 +2,7 @@
 
 An Obsidian plugin that renders and edits recipes in the Cooking for Engineers table notation, inside a fenced `recipe` block in any note. See `CLAUDE.md` for the full spec and `prototype/index.html` for the approved design.
 
-Status: build step 1 (scaffold plus the save and re-render spike). The table is a plain grid for now. Merged cells, chips and styling come in steps 2 to 4.
+Status: build steps 1 to 4 (save loop, parser, model, read-only table). Editing beyond typing in cells comes in steps 5 to 7.
 
 ## Build
 
@@ -21,6 +21,19 @@ npm run check
 ## Install in a vault
 
 Copy `main.js`, `manifest.json` and `styles.css` into `<vault>/.obsidian/plugins/recipe-table/`, then enable "Recipe table" under Settings, Community plugins. On a phone, let your vault sync carry the folder over.
+
+## Step 4 test script
+
+Run "Recipe table: Insert sample recipe" in a note. Check each item in Reading view and in Live Preview, on desktop and on the phone, in light and dark.
+
+1. The table looks like the prototype: merged cells, muted quantities, time and temperature chips, the tinted final step.
+2. Hover an ingredient: its path to the final step lights up. Hover a step: the cells feeding it light up. On the phone, tap a cell to toggle the same highlight.
+3. Click "Pecorino Romano": the note opens. Cmd/Ctrl-click opens it in a new tab. Hovering it shows a page preview, following your Page preview settings.
+4. Scroll the table sideways on the phone: the ingredient column stays put.
+5. Edit mode still works as in step 1: pencil, type, Tab, Enter, Esc, Done. Tab follows reading order. Type `Boil [ min]` and press Esc: the empty `[ min]` disappears.
+6. Replace a cell in the first recipe row with `^`: the block shows the error with the note line number and the raw line. In Live Preview, tap the error to jump to that line.
+7. A block with only `title: Toast` shows "Add an ingredient". Tapping it enters edit mode with an empty first ingredient.
+8. In Live Preview, hovering the block shows no outline from Obsidian, and clicking lines just above and below the block puts the cursor where you clicked.
 
 ## Step 1 test script
 
