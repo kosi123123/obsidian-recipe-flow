@@ -35,6 +35,9 @@ P.removeClass = function (this: HTMLElement, ...c: string[]) {
 P.toggleClass = function (this: HTMLElement, c: string, on: boolean) {
 	this.classList.toggle(c, on);
 };
+P.setCssStyles = function (this: HTMLElement, styles: Partial<CSSStyleDeclaration>) {
+	Object.assign(this.style, styles);
+};
 P.hasClass = function (this: HTMLElement, c: string) {
 	return this.classList.contains(c);
 };
