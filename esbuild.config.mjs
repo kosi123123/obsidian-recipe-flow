@@ -17,7 +17,7 @@ const js = await esbuild.context({
 	entryPoints: ['src/main.ts'],
 	outfile: 'main.js',
 	format: 'cjs',
-	target: 'es2021',
+	target: 'es2022',
 	external: ['obsidian', 'electron', '@codemirror/*', '@lezer/*', ...builtinModules],
 	legalComments: 'none',
 });

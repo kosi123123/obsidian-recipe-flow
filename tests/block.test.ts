@@ -36,7 +36,7 @@ function bodyOf(lines: string[]): string {
 	return lines.slice(LINE + 1, close).join('\n');
 }
 
-function setup(opts: { embed?: boolean } = {}) {
+function setup(opts: { embed?: boolean; body?: string[] } = {}) {
 	const outer = document.body.createDiv({ cls: opts.embed ? 'markdown-embed' : '' });
 	const host = outer.createDiv();
 	let block: RecipeBlock | null = null;
@@ -44,10 +44,20 @@ function setup(opts: { embed?: boolean } = {}) {
 		file: { path: 'n.md' },
 		getMode: () => 'source',
 	});
-	const editor = new FakeEditor([...NOTE], () => mount());
+	const note = opts.body ? ['# Note', '', '```recipe', ...opts.body, '```', 'after'] : [...NOTE];
+	const editor = new FakeEditor(note, () => mount());
 	(view as unknown as { editor: FakeEditor }).editor = editor;
+	const opened: string[] = [];
+	const hovers: string[] = [];
 	const app = {
-		workspace: { iterateAllLeaves: (cb: (l: { view: unknown }) => void) => cb({ view }) },
+		workspace: {
+			iterateAllLeaves: (cb: (l: { view: unknown }) => void) => cb({ view }),
+			openLinkText: (href: string) => {
+				opened.push(href);
+				return Promise.resolve();
+			},
+			trigger: (name: string, info: { linktext: string }) => hovers.push(`${name}:${info.linktext}`),
+		},
 		vault: {},
 	};
 	const plugin = { app, sessions: new SessionStore() } as unknown as RecipeTablePlugin;
@@ -72,6 +82,9 @@ function setup(opts: { embed?: boolean } = {}) {
 	mount(true);
 
 	const $ = <T extends HTMLElement>(sel: string) => host.querySelector<T>(sel);
+	/** Cell by its text (spaces ignored, since quantities render in their own span). Keys survive re-renders. */
+	const keyOf = (text: string) =>
+		[...host.querySelectorAll<HTMLElement>('td[data-k]')].find(t => t.textContent?.replace(/\s/g, '') === text.replace(/\s/g, ''))?.dataset.k ?? 'missing';
 	const td = (k: string) => $(`td[data-k="${k}"]`);
 	const key = (k: string, opts: KeyboardEventInit = {}) =>
 		document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, ...opts }));
@@ -80,7 +93,7 @@ function setup(opts: { embed?: boolean } = {}) {
 		el.textContent = text;
 		el.dispatchEvent(new Event('input', { bubbles: true }));
 	};
-	return { host, editor, plugin, $, td, key, type, mount, stale };
+	return { host, editor, plugin, $, td, key, type, mount, stale, keyOf, opened, hovers };
 }
 
 describe('RecipeBlock save loop', () => {
@@ -92,63 +105,67 @@ describe('RecipeBlock save loop', () => {
 		vi.useRealTimers();
 	});
 
-	it('renders the rows read-only first', () => {
-		const { $, td } = setup();
+	it('renders the recipe read-only first', () => {
+		const { $, td, keyOf } = setup();
 		expect($('.rf-title')?.textContent).toBe('Test');
-		expect(td('0:0')?.textContent).toBe('1 egg');
+		expect(td(keyOf('Whisk'))?.getAttribute('rowspan')).toBe('2');
 		expect($('.rf-editing')).toBeNull();
 		expect($('[data-act=toggle]')?.getAttribute('data-icon')).toBe('pencil');
 	});
 
 	it('types, waits while typing, writes after commit and idle, and keeps edit state', async () => {
-		const { $, td, key, type, editor } = setup();
+		const { $, td, key, type, editor, keyOf } = setup();
+		const E = keyOf('1 egg');
+		const W = keyOf('Whisk');
 		$('[data-act=toggle]')?.click();
 		expect($('.rf-editing')).not.toBeNull();
 
-		td('1:0')?.click();
-		expect(document.activeElement?.closest('td')?.dataset.k).toBe('1:0');
-		type('2 yolks');
+		td(E)?.click();
+		expect(document.activeElement?.closest('td')?.dataset.k).toBe(E);
+		expect(td(E)?.textContent).toBe('1 egg');
+		type('2 eggs');
 		expect($('.rf-status')?.textContent).toBe('Editing');
 
 		await vi.advanceTimersByTimeAsync(IDLE_MS * 3);
 		expect(editor.writes).toBe(0);
 
 		key('Tab');
-		expect(document.activeElement?.closest('td')?.dataset.k).toBe('1:1');
+		expect(document.activeElement?.closest('td')?.dataset.k).toBe(W);
 		await vi.advanceTimersByTimeAsync(IDLE_MS * 3);
 		expect(editor.writes).toBe(0);
 
 		key('Enter');
 		await vi.advanceTimersByTimeAsync(IDLE_MS);
 		expect(editor.writes).toBe(1);
-		expect(bodyOf(editor.lines)).toBe(['title: Test', '1 egg   | Whisk', '2 yolks | ^'].join('\n'));
+		expect(bodyOf(editor.lines)).toBe(['title: Test', '2 eggs | Whisk', '1 yolk | ^'].join('\n'));
 
 		// The block was rebuilt from the new text and attached a moment later.
-		// Edit mode, selection and focus survive.
+		// Edit mode, ids, selection and focus survive.
 		await vi.advanceTimersByTimeAsync(20);
 		expect($('.rf-editing')).not.toBeNull();
-		expect(td('1:0')?.textContent).toBe('2 yolks');
-		expect(td('1:1')?.classList.contains('rf-sel')).toBe(true);
-		expect((document.activeElement as HTMLElement | null)?.dataset.k).toBe('1:1');
+		expect(td(E)?.textContent).toBe('2eggs');
+		expect(td(W)?.classList.contains('rf-sel')).toBe(true);
+		expect((document.activeElement as HTMLElement | null)?.dataset.k).toBe(W);
 		expect($('.rf-status')?.textContent).toBe('Saved');
 	});
 
-	it('Esc while typing writes at once', async () => {
-		const { $, td, key, type, editor } = setup();
+	it('Esc while typing writes at once and tidies empty chips', async () => {
+		const { $, td, key, type, editor, keyOf } = setup();
 		$('[data-act=toggle]')?.click();
-		td('0:1')?.click();
-		type('Beat');
+		td(keyOf('Whisk'))?.click();
+		type('Beat [ min]');
 		key('Escape');
 		await vi.advanceTimersByTimeAsync(0);
 		expect(editor.writes).toBe(1);
 		expect(bodyOf(editor.lines)).toContain('| Beat');
+		expect(bodyOf(editor.lines)).not.toContain('[');
 		expect($('.rf-editing')).not.toBeNull();
 	});
 
 	it('a click outside the block writes', async () => {
-		const { $, td, type, editor } = setup();
+		const { $, td, type, editor, keyOf } = setup();
 		$('[data-act=toggle]')?.click();
-		td('0:1')?.click();
+		td(keyOf('Whisk'))?.click();
 		type('Beat');
 		document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
 		await vi.advanceTimersByTimeAsync(0);
@@ -156,9 +173,9 @@ describe('RecipeBlock save loop', () => {
 	});
 
 	it('Done writes, leaves edit mode and drops the session', async () => {
-		const { $, td, type, editor, plugin } = setup();
+		const { $, td, type, editor, plugin, keyOf } = setup();
 		$('[data-act=toggle]')?.click();
-		td('0:1')?.click();
+		td(keyOf('Whisk'))?.click();
 		type('Beat');
 		$('.rf-done')?.click();
 		await vi.advanceTimersByTimeAsync(0);
@@ -168,9 +185,9 @@ describe('RecipeBlock save loop', () => {
 	});
 
 	it('does not write when the note changed underneath, and re-renders from the note', async () => {
-		const { $, td, type, editor, mount } = setup();
+		const { $, td, type, editor, mount, keyOf } = setup();
 		$('[data-act=toggle]')?.click();
-		td('0:1')?.click();
+		td(keyOf('Whisk'))?.click();
 		type('Beat');
 		// Someone else edits the block source.
 		editor.lines[LINE + 1] = 'title: Changed';
@@ -182,13 +199,13 @@ describe('RecipeBlock save loop', () => {
 	});
 
 	it('keeps the horizontal scroll position across a write, even when it was set before editing', async () => {
-		const { $, td, type, key, editor } = setup();
+		const { $, td, type, key, editor, keyOf } = setup();
 		const scroll = () => $('.rf-scroll');
 		const sc = scroll();
 		if (sc) sc.scrollLeft = 120;
 		$('[data-act=toggle]')?.click();
 		expect(scroll()?.scrollLeft).toBe(120);
-		td('0:1')?.click();
+		td(keyOf('Whisk'))?.click();
 		type('Beat');
 		key('Enter');
 		await vi.advanceTimersByTimeAsync(IDLE_MS + 100);
@@ -198,11 +215,12 @@ describe('RecipeBlock save loop', () => {
 	});
 
 	it('ignores a stale block that Obsidian has not unloaded yet', async () => {
-		const { $, td, type, key, editor, stale } = setup();
+		const { $, td, type, key, editor, stale, keyOf } = setup();
+		const Y = keyOf('1 yolk');
 		const sc = $('.rf-scroll');
 		if (sc) sc.scrollLeft = 80;
 		$('[data-act=toggle]')?.click();
-		td('0:1')?.click();
+		td(keyOf('Whisk'))?.click();
 		type('Beat');
 		key('Enter');
 		await vi.advanceTimersByTimeAsync(IDLE_MS + 20);
@@ -211,33 +229,79 @@ describe('RecipeBlock save loop', () => {
 
 		// Start typing in the rebuilt block. Taps inside it reach the stale block's
 		// document listener too, which must not end typing or write.
-		td('1:1')?.click();
-		type('Fold');
-		td('1:1')?.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+		td(Y)?.click();
+		type('2 yolks');
+		td(Y)?.dispatchEvent(new Event('pointerdown', { bubbles: true }));
 		await vi.advanceTimersByTimeAsync(IDLE_MS * 3);
 		expect(editor.writes).toBe(1);
-		expect(document.activeElement?.closest('td')?.dataset.k).toBe('1:1');
+		expect(document.activeElement?.closest('td')?.dataset.k).toBe(Y);
 		expect($('.rf-scroll')?.scrollLeft).toBe(80);
 	});
 
 	it('cannot enter edit mode inside an embed', () => {
-		const { $, td } = setup({ embed: true });
+		const { $, td, keyOf } = setup({ embed: true });
 		$('[data-act=toggle]')?.click();
 		expect($('.rf-editing')).toBeNull();
-		td('0:0')?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+		td(keyOf('1 egg'))?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
 		expect($('.rf-editing')).toBeNull();
 		expect($('.rf-ro')).not.toBeNull();
 		expect($('[data-act=toggle]')).toBeNull();
 	});
 
 	it('stops pointer and key events from reaching the editor while editing', () => {
-		const { $, host, td } = setup();
+		const { $, host, td, keyOf } = setup();
+		const E = keyOf('1 egg');
 		$('[data-act=toggle]')?.click();
 		let reached = 0;
 		host.addEventListener('pointerdown', () => reached++);
 		host.addEventListener('keydown', () => reached++);
-		td('0:0')?.dispatchEvent(new Event('pointerdown', { bubbles: true }));
-		td('0:0')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
+		td(E)?.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+		td(E)?.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
 		expect(reached).toBe(0);
+	});
+});
+
+describe('RecipeBlock reading mode', () => {
+	beforeEach(() => {
+		document.body.empty();
+	});
+
+	it('opens links like native links and triggers hover previews', () => {
+		const { $, opened, hovers } = setup({ body: ['title: T', '50 g [[Pecorino Romano|pecorino]] | Grate'] });
+		const a = $('a.internal-link');
+		expect(a?.textContent).toBe('pecorino');
+		a?.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+		a?.click();
+		expect(opened).toEqual(['Pecorino Romano']);
+		expect(hovers).toEqual(['hover-link:Pecorino Romano']);
+	});
+
+	it('hovering an ingredient highlights its path, hovering a step its inputs', () => {
+		const body = ['title: T', 'a | Mix | Serve', 'b | ^   | ^', 'c | <   | ^'];
+		const { td, keyOf } = setup({ body });
+		const over = (k: string) => td(k)?.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }));
+		const lit = () => [...document.querySelectorAll<HTMLElement>('.rf-hl')].map(x => x.textContent).sort();
+		over(keyOf('a'));
+		expect(lit()).toEqual(['Mix', 'Serve', 'a']);
+		over(keyOf('Serve'));
+		expect(lit()).toEqual(['Mix', 'Serve', 'a', 'b', 'c']);
+		over(keyOf('c'));
+		expect(lit()).toEqual(['Serve', 'c']);
+	});
+
+	it('shows a parse error with the note line and raw text, and no pencil', () => {
+		const { $ } = setup({ body: ['title: T', 'a | ^'] });
+		expect($('.rf-err-msg')?.textContent).toBe('Line 5: Nothing above “^” to merge with');
+		expect($('.rf-err-src')?.textContent).toBe('a | ^');
+		expect($('[data-act=toggle]')).toBeNull();
+	});
+
+	it('the empty state enters edit mode with a first ingredient to type in', () => {
+		const { $ } = setup({ body: ['title: Toast'] });
+		const empty = $('.rf-empty');
+		expect(empty?.textContent).toBe('Add an ingredient');
+		empty?.click();
+		expect($('.rf-editing')).not.toBeNull();
+		expect(document.activeElement?.closest('td')?.classList.contains('rf-i')).toBe(true);
 	});
 });
