@@ -2,6 +2,7 @@
 // Usage: node tests/visual/compare.mjs [outDir]
 // Needs Playwright (preinstalled in the cloud environment; not a project dependency).
 import esbuild from 'esbuild';
+import { cssBoost } from '../../scripts/css-boost.mjs';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
@@ -14,7 +15,7 @@ const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
 await esbuild.build({ entryPoints: [join(root, 'tests/visual/harness.ts')], bundle: true, outfile: join(out, 'harness.js'), format: 'iife', logLevel: 'error' });
-await esbuild.build({ entryPoints: [join(root, 'src/styles.css')], bundle: true, outfile: join(out, 'styles.css'), logLevel: 'error' });
+await esbuild.build({ entryPoints: [join(root, 'src/styles.css')], bundle: true, outfile: join(out, 'styles.css'), plugins: [cssBoost], minify: true, logLevel: 'error' });
 
 // Theme variables exactly as the prototype defines them.
 const proto = readFileSync(join(root, 'prototype/index.html'), 'utf8');
