@@ -52,8 +52,11 @@ function setup(opts: { embed?: boolean } = {}) {
 	};
 	const plugin = { app, sessions: new SessionStore() } as unknown as RecipeTablePlugin;
 
+	// Like Obsidian, the old block is not unloaded when the new one appears.
+	// Its listeners keep firing until it is unloaded much later.
+	const stale: RecipeBlock[] = [];
 	function mount(attachNow = false): void {
-		block?.unload();
+		if (block) stale.push(block);
 		host.empty();
 		// Obsidian renders into a detached element and attaches it afterwards.
 		const el = document.createElement('div');
@@ -77,7 +80,7 @@ function setup(opts: { embed?: boolean } = {}) {
 		el.textContent = text;
 		el.dispatchEvent(new Event('input', { bubbles: true }));
 	};
-	return { host, editor, plugin, $, td, key, type, mount };
+	return { host, editor, plugin, $, td, key, type, mount, stale };
 }
 
 describe('RecipeBlock save loop', () => {
@@ -192,6 +195,29 @@ describe('RecipeBlock save loop', () => {
 		expect(editor.writes).toBe(1);
 		expect(scroll()?.isConnected).toBe(true);
 		expect(scroll()?.scrollLeft).toBe(120);
+	});
+
+	it('ignores a stale block that Obsidian has not unloaded yet', async () => {
+		const { $, td, type, key, editor, stale } = setup();
+		const sc = $('.rf-scroll');
+		if (sc) sc.scrollLeft = 80;
+		$('[data-act=toggle]')?.click();
+		td('0:1')?.click();
+		type('Beat');
+		key('Enter');
+		await vi.advanceTimersByTimeAsync(IDLE_MS + 20);
+		expect(editor.writes).toBe(1);
+		expect(stale.length).toBe(1);
+
+		// Start typing in the rebuilt block. Taps inside it reach the stale block's
+		// document listener too, which must not end typing or write.
+		td('1:1')?.click();
+		type('Fold');
+		td('1:1')?.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+		await vi.advanceTimersByTimeAsync(IDLE_MS * 3);
+		expect(editor.writes).toBe(1);
+		expect(document.activeElement?.closest('td')?.dataset.k).toBe('1:1');
+		expect($('.rf-scroll')?.scrollLeft).toBe(80);
 	});
 
 	it('cannot enter edit mode inside an embed', () => {

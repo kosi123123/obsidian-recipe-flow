@@ -12,7 +12,7 @@
 .rf-ro .rf-hint,.markdown-embed .rf .rf-hint{display:inline}
 .markdown-embed .rf .rf-icon{display:none}
 /* Obsidian's own "edit block" button overlaps the pencil in Live Preview. */
-.cm-embed-block:has(> .block-language-recipe) > .edit-block-button,.block-language-recipe ~ .edit-block-button{display:none}
+.markdown-source-view.mod-cm6 .cm-lang-recipe>.embed-actions{display:none}
 .rf-meta{color:var(--text-muted);font-size:13px;white-space:nowrap}
 .rf-status{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-muted);opacity:0;transition:opacity .2s;white-space:nowrap}
 .rf-status::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--text-faint)}
