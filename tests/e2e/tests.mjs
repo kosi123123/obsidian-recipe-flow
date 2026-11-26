@@ -35,6 +35,10 @@ async function drag(page, from, to, steps = 8) {
 	await page.mouse.move(to.x, to.y, { steps });
 }
 const pill = page => page.locator('.rf-ovl').textContent();
+/** Scroll the note's pane so an element sits at `where` in the window. */
+const bringIntoView = (loc, where = 'center') => loc.evaluate((el, block) => el.scrollIntoView({ block }), where);
+/** A tap outside the block, wherever the pane has scrolled. */
+const tapOutside = page => page.evaluate(() => document.getElementById('src').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch' })));
 
 export const tests = [
 	{
@@ -343,6 +347,7 @@ export const tests = [
 			await load(page);
 			await pencil(page);
 			const cdp = await ctx.newCDPSession(page);
+			await bringIntoView(cell(page, '1 egg'), 'start');
 			const a = await center(cell(page, '1 egg'));
 			const b = await center(cell(page, 'Black pepper'));
 			const touch = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [{ x: p.x, y: p.y }] : [] });
@@ -378,16 +383,90 @@ export const tests = [
 		async run(page) {
 			await load(page);
 			await pencil(page);
-			await page.evaluate(() => {
-				document.querySelector('.rf-scroll').scrollLeft = 150;
+			// Scroll as far as the width allows, up to 150 px (landscape may not scroll at all).
+			const want = await page.evaluate(() => {
+				const sc = document.querySelector('.rf-scroll');
+				sc.scrollLeft = Math.min(150, sc.scrollWidth - sc.clientWidth);
+				return sc.scrollLeft;
 			});
 			await cell(page, 'Toss together').tap();
 			await cell(page, 'Toss together').tap();
 			await page.keyboard.type('!');
-			await page.touchscreen.tap(5, 5);
+			await tapOutside(page);
 			await page.waitForTimeout(200);
 			assert.equal(await page.evaluate(() => window.e2e.writes()), 1);
-			assert.equal(await page.evaluate(() => document.querySelector('.rf-scroll').scrollLeft), 150);
+			assert.equal(await page.evaluate(() => document.querySelector('.rf-scroll').scrollLeft), want);
+		},
+	},
+	{
+		name: 'touch: every touch target is at least 44 px',
+		touch: true,
+		async run(page) {
+			await load(page);
+			await pencil(page);
+			await cell(page, 'Whisk').tap();
+			await bringIntoView(cell(page, 'Whisk'));
+			const small = await page.evaluate(() => {
+				const out = [];
+				const barTop = document.querySelector('.rf-bar').getBoundingClientRect().top;
+				const seen = el => {
+					const r = el.getBoundingClientRect();
+					return r.top >= 22 && r.bottom + 22 <= barTop;
+				};
+				for (const el of document.querySelectorAll('.rf-bar button, .rf-icon, .rf-add, .rf-ghost')) {
+					if (!el.offsetParent) continue;
+					const r = el.getBoundingClientRect();
+					if (r.width < 44 || r.height < 44) out.push(`${el.className || el.dataset.act} ${r.width}×${r.height}`);
+				}
+				const hits = (el, x, y) => document.elementFromPoint(x, y)?.closest('.rf-h, .rf-grip') === el;
+				// Handles are small to look at; their hit area must reach 21 px from the centre.
+				for (const el of [...document.querySelectorAll('.rf-h')].filter(seen)) {
+					const r = el.getBoundingClientRect();
+					const cx = r.left + r.width / 2;
+					const cy = r.top + r.height / 2;
+					for (const [dx, dy] of [[21, 0], [-21, 0], [0, 21], [0, -21]]) {
+						if (!hits(el, cx + dx, cy + dy)) {
+							const at = document.elementFromPoint(cx + dx, cy + dy);
+							out.push(`handle ${el.dataset.h} misses ${dx},${dy}: ${at?.tagName}.${at?.className} at y ${cy + dy} of ${innerHeight}`);
+						}
+					}
+				}
+				// Grips fill the row's height and reach 44 px in from the table's left edge.
+				for (const el of [...document.querySelectorAll('.rf-grip')].filter(seen)) {
+					const r = el.getBoundingClientRect();
+					const cy = r.top + r.height / 2;
+					if (r.height < 44) out.push(`grip ${r.height} px tall`);
+					if (!hits(el, r.left + 1, cy) || !hits(el, r.left + 43, cy)) out.push('grip narrower than 44 px');
+				}
+				return out;
+			});
+			assert.deepEqual(small, []);
+		},
+	},
+	{
+		name: 'touch: selecting a step whose handle sits under the toolbar scrolls the pane to show it',
+		touch: true,
+		async run(page) {
+			await load(page);
+			await pencil(page);
+			// Scroll so Whisk starts just above the toolbar and runs on under it.
+			const covered = await page.evaluate(() => {
+				document.getElementById('host').style.marginTop = '100vh';
+				const pane = document.getElementById('pane');
+				const bar = () => document.querySelector('.rf-bar').getBoundingClientRect();
+				const whisk = [...document.querySelectorAll('td.rf-s')].find(td => td.textContent === 'Whisk');
+				// The toolbar sticks to the pane's bottom once the block runs past it.
+				const stuckTop = pane.getBoundingClientRect().bottom - document.querySelector('.rf-bar').offsetHeight;
+				pane.scrollTop += whisk.getBoundingClientRect().top - (stuckTop - 30);
+				return bar().top;
+			});
+			const box = await cell(page, 'Whisk').boundingBox();
+			assert.ok(box.y + box.height > covered, 'Whisk runs under the toolbar');
+			await page.touchscreen.tap(box.x + box.width / 2, box.y + 12);
+			await page.waitForTimeout(700);
+			const gap = await page.evaluate(() => document.querySelector('.rf-bar').getBoundingClientRect().top - document.querySelector('.rf-h[data-h=bottom]').getBoundingClientRect().bottom);
+			assert.ok(gap >= 8, `the bottom handle clears the toolbar (gap ${gap})`);
+			assert.ok(await page.evaluate(() => document.getElementById('pane').scrollTop > 0), 'the pane scrolled, not the window');
 		},
 	},
 ];
