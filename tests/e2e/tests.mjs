@@ -14,6 +14,21 @@ const SAMPLE = readFileSync(join(root, 'tests/fixtures.ts'), 'utf8')
 	.join('\n');
 
 const IDLE = 1300;
+
+/** 30 ingredients, steps nested 8 columns deep (5 levels of halving, then a chain of 3 final steps). */
+export function bigRecipe() {
+	const rows = [];
+	for (let r = 0; r < 30; r++) {
+		const cells = [`${r + 1} g ingredient ${r + 1}`];
+		for (let c = 1; c <= 5; c++) {
+			const g = 2 ** c;
+			cells.push(r % g === 0 ? `Step ${c}.${r / g} [${c} min]` : '^');
+		}
+		for (let c = 6; c <= 8; c++) cells.push(r === 0 ? `Final ${c}` : '^');
+		rows.push(cells.join(' | '));
+	}
+	return ['title: Big', 'serves: 8', ...rows].join('\n');
+}
 const load = (page, src = SAMPLE) => page.evaluate(s => window.e2e.load(s), src);
 const source = page => page.evaluate(() => window.e2e.source());
 const rowsOf = async page => (await source(page)).split('\n').filter(l => !/^(title|serves):/.test(l)).map(l => l.split(/(?<!\\)\|/).map(c => c.trim()));
@@ -547,6 +562,33 @@ export const tests = [
 			await page.emulateMedia({ media: 'print' });
 			await page.waitForTimeout(300);
 			assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.rf-wrap')).fontSize), '15px');
+		},
+	},
+	{
+		name: 'large recipe: 30 ingredients × 8 columns edits without a long task',
+		async run(page) {
+			await page.evaluate(() => {
+				window.longTasks = [];
+				new PerformanceObserver(l => window.longTasks.push(...l.getEntries().map(e => Math.round(e.duration)))).observe({ type: 'longtask', buffered: false });
+			});
+			await load(page, bigRecipe());
+			assert.equal(await page.locator('.rf-err').count(), 0, 'the recipe parses');
+			assert.equal(await page.locator('td.rf-s').count(), 15 + 8 + 4 + 2 + 1 + 3);
+			await pencil(page);
+			await cell(page, 'Step 1.3').click();
+			await page.keyboard.type(' quickly');
+			await page.keyboard.press('Enter');
+			await drag(page, await center(cell(page, '5 g ingredient')), await center(cell(page, '14 g ingredient')));
+			await page.mouse.up();
+			await page.keyboard.type('Mix');
+			await page.keyboard.press('Escape');
+			await page.keyboard.press('Control+z');
+			await page.click('.rf-done');
+			await page.waitForTimeout(IDLE);
+			assert.ok((await page.evaluate(() => window.e2e.writes())) >= 1);
+			assert.match(await source(page), /Step 1\.3 quickly \[1 min\]/, 'typing goes before the chip');
+			const long = await page.evaluate(() => window.longTasks);
+			assert.deepEqual(long, [], `long tasks (ms): ${long.join(', ')}`);
 		},
 	},
 ];
