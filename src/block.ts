@@ -530,6 +530,9 @@ export class RecipeBlock extends MarkdownRenderChild implements SessionView, Hov
 		if (!s || s.caret?.cell === k) return;
 		this.#commitTyping();
 		if (k !== 'title' && !this.#exists(k)) return;
+		// In a step, the caret starts after the description, before any time or temperature
+		// chips, so typed words don't push the chips out of the trailing position.
+		if (offset === Infinity && k.startsWith('s:')) offset = chipsOf(this.#getText(k)).t.length;
 		s.caret = { cell: k, offset };
 		s.typingFrom = this.#snap();
 		s.typingOrig = this.#getText(k);
