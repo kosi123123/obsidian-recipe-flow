@@ -127,9 +127,12 @@
 .rf-ov{transition:top .08s ease,height .08s ease}
 @keyframes rf-born{from{opacity:0;transform:scale(.92)}}
 }
+.rf-measure .rf-wrap{width:min-content;min-width:0}
 @media print{
 .rf-bar,.rf-icon,.rf-status,.rf-ghost,.rf-addrow,.rf-grip{display:none}
 .rf,.rf-t td{border-color:#000;background:none}
 .rf-chip{background:none;padding:0}
 .rf-i{position:static}
+/* Paper can't scroll sideways. src/print.ts scales a too-wide table down to the page. */
+.rf-scroll{overflow:visible}
 }
