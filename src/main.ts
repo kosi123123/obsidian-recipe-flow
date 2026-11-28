@@ -2,6 +2,7 @@ import { Plugin, type Editor } from 'obsidian';
 import { RecipeBlock } from './block';
 import { SessionStore } from './editor/session';
 import { LANG } from './fence';
+import { afterPrint, beforePrint } from './print';
 
 const SAMPLE = `\`\`\`${LANG}
 title: Spaghetti carbonara
@@ -30,6 +31,9 @@ export default class RecipeTablePlugin extends Plugin {
 		this.registerMarkdownCodeBlockProcessor(LANG, (source, el, ctx) => {
 			ctx.addChild(new RecipeBlock(this, source, el, ctx));
 		});
+		// PDF export: scale tables wider than the page down to fit.
+		this.registerDomEvent(window, 'beforeprint', () => beforePrint(activeDocument));
+		this.registerDomEvent(window, 'afterprint', () => afterPrint(activeDocument));
 		this.addCommand({
 			id: 'insert-recipe',
 			name: 'Insert empty recipe',
