@@ -127,12 +127,20 @@
 .rf-ov{transition:top .08s ease,height .08s ease}
 @keyframes rf-born{from{opacity:0;transform:scale(.92)}}
 }
-.rf-measure .rf-wrap{width:min-content;min-width:0}
+/* Paper sizing: everything in the table scales with its font size. src/print.ts measures
+   the narrowest table under .rf-measure; print sizes the font to fit the page width. */
+.rf-measure .rf-wrap{width:min-content;min-width:0;font-size:15px}
+.rf-measure .rf-t{font-size:inherit}
+.rf-measure .rf-t td{padding:.67em .93em}
+.rf-measure .rf-chip{font-size:.8em;padding:0;--icon-size:.87em}
 @media print{
 .rf-bar,.rf-icon,.rf-status,.rf-ghost,.rf-addrow,.rf-grip{display:none}
 .rf,.rf-t td{border-color:#000;background:none}
 .rf-chip{background:none;padding:0}
 .rf-i{position:static}
-/* Paper can't scroll sideways. src/print.ts scales a too-wide table down to the page. */
 .rf-scroll{overflow:visible}
+.rf-wrap{font-size:max(5px,min(15px,calc(100cqw * var(--rf-k,1))))}
+.rf-t{font-size:inherit}
+.rf-t td{padding:.67em .93em}
+.rf-chip{font-size:.8em;--icon-size:.87em}
 }

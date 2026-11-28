@@ -9,6 +9,7 @@ import { parse, serialize, type ParseError } from './grid';
 import { chipsOf, EMPTY_CHIP, isTemp } from './inline';
 import { addIng, combine, conflicts, del, expand, grid, layout, move, rangeOf, resize, type Cell, type Layout, type Recipe } from './model';
 import { readingOrder, related, renderError, renderHead, renderTable } from './render';
+import { fitOnPaper } from './print';
 import { findEditor, writeBlock } from './save';
 
 type Session = EditSession<Recipe>;
@@ -376,6 +377,8 @@ export class RecipeBlock extends MarkdownRenderChild implements SessionView, Hov
 		else if (s && Date.now() - s.savedAt < SAVED_MS) this.showStatus('saved', undefined, SAVED_MS - (Date.now() - s.savedAt));
 		const caret = s?.caret;
 		const one = s?.focused && s.selected.length === 1 ? s.selected[0] : undefined;
+		// PDF export renders into an attached `.print` container: prepare the paper fit.
+		if (!editing && this.#root.closest('.print')) fitOnPaper(this.#root);
 		this.#afterAttach(() => {
 			if (caret) this.#focusCaret(caret.cell, caret.offset);
 			else if (one) this.#td(one)?.focus({ preventScroll: true });
