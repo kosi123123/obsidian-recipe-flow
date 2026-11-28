@@ -6,12 +6,20 @@ import { MarkdownView } from 'obsidian';
 import type { MarkdownPostProcessorContext } from 'obsidian';
 import { RecipeBlock } from '../../src/block';
 import { SessionStore } from '../../src/editor/session';
+import { afterPrint, beforePrint } from '../../src/print';
 import type RecipeTablePlugin from '../../src/main';
 
 const LINE = 2;
 let lines: string[] = [];
 let writes = 0;
 let block: RecipeBlock | null = null;
+let prints = 0;
+// As main.ts registers them.
+window.addEventListener('beforeprint', () => {
+	prints++;
+	beforePrint(document);
+});
+window.addEventListener('afterprint', () => afterPrint(document));
 const stale: RecipeBlock[] = [];
 
 const editor = {
@@ -67,7 +75,7 @@ function mount(attachNow = false): void {
 
 declare global {
 	interface Window {
-		e2e: { load(src: string): void; source(): string; writes(): number };
+		e2e: { load(src: string): void; source(): string; writes(): number; prints(): number };
 	}
 }
 
@@ -82,4 +90,5 @@ window.e2e = {
 	},
 	source: body,
 	writes: () => writes,
+	prints: () => prints,
 };
