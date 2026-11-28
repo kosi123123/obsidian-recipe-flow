@@ -1,8 +1,12 @@
 name: Release
 
-# Push a tag equal to the version in manifest.json (for example 1.0.0) to publish a
-# release with main.js, manifest.json and styles.css attached. BRAT installs from it.
+# Publishes a release with main.js, manifest.json and styles.css attached, which BRAT
+# installs from. Two ways to start it:
+#   - Actions tab → Release → Run workflow (on main): tags the commit with the version
+#     in manifest.json, then publishes.
+#   - Push a tag equal to the version in manifest.json (for example 1.0.0).
 on:
+  workflow_dispatch:
   push:
     tags: ['*']
 
@@ -19,10 +23,12 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Tag must match manifest.json
+      - name: Read the version
+        id: version
         run: |
           version=$(node -p "require('./manifest.json').version")
-          if [ "$version" != "$GITHUB_REF_NAME" ]; then
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$GITHUB_REF_NAME" != "$version" ]; then
             echo "Tag $GITHUB_REF_NAME does not match manifest.json version $version"
             exit 1
           fi
@@ -31,7 +37,15 @@ jobs:
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          gh release create "$GITHUB_REF_NAME" main.js manifest.json styles.css \
-            --title "$GITHUB_REF_NAME" \
-            --notes "Install with BRAT (this repository) or copy main.js, manifest.json and styles.css into .obsidian/plugins/recipe-flow/."
+          if gh release view "$VERSION" >/dev/null 2>&1; then
+            # Already published (for example by hand): attach or replace the files.
+            gh release upload "$VERSION" main.js manifest.json styles.css --clobber
+          else
+            # Creates the tag on this commit when it doesn't exist yet.
+            gh release create "$VERSION" main.js manifest.json styles.css \
+              --target "$GITHUB_SHA" \
+              --title "$VERSION" \
+              --notes "Install with BRAT (this repository) or copy main.js, manifest.json and styles.css into .obsidian/plugins/recipe-flow/."
+          fi
