@@ -1,6 +1,6 @@
 {
 	"name": "recipe-table",
-	"version": "0.0.1",
+	"version": "1.0.0",
 	"description": "Render and edit recipes as Cooking for Engineers tables inside your notes.",
 	"main": "main.js",
 	"type": "module",
