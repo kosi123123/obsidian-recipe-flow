@@ -1,4 +1,4 @@
-# Recipe table: Obsidian plugin
+# Recipe Flow: Obsidian plugin
 
 An Obsidian plugin that renders and edits recipes in the Cooking for Engineers tabular notation (cookingforengineers.com) inside existing `.md` notes. Ingredients run down the left column. Each step is a cell that spans the rows it combines, and the final step spans every row.
 
@@ -20,7 +20,7 @@ Owner: K. Works on desktop and phone (Obsidian mobile gets heavy use, so mobile 
 - `src/styles.css` is the source; the build writes a minified `styles.css` at the root. Root `main.js` and `styles.css` are build output and not committed.
 - `src/fence.ts` (pure fence location and body replacement) and `src/block.ts` (the `MarkdownRenderChild` per block) sit beside the files listed under Architecture.
 - Tests mock Obsidian's runtime through `tests/obsidian-shim.ts` (aliased as `obsidian` in `vitest.config.ts`).
-- The plugin name is still open. Use the working id `recipe-table` and the display name `Recipe table` until K picks one. Keep the name in one constant so a rename touches one place.
+- Name decided by K (2026-11-28): Recipe Flow, id `recipe-flow`. `manifest.json` is the one place the plugin reads them from. K chose not to use "Tabular Recipe Notation", Michael Chu's own term for the format; it may appear in descriptions as credit.
 
 ## Non-negotiables
 
@@ -209,7 +209,7 @@ Header status shows "Editing" while changes are pending, then "Saved" for 1.6 s.
 8. Mobile pass.
 9. Polish pass: motion, every state, empty state, detail work.
 10. QA matrix.
-11. Release build. K installs through BRAT or a manual copy into `.obsidian/plugins/recipe-table/`.
+11. Release build. K installs through BRAT or a manual copy into `.obsidian/plugins/recipe-flow/`.
 
 ## Version 2 (out of scope now)
 

@@ -23,7 +23,7 @@ function insert(editor: Editor, block: string): void {
 	editor.replaceRange((cur.ch === 0 ? '' : '\n') + block, cur);
 }
 
-export default class RecipeTablePlugin extends Plugin {
+export default class RecipeFlowPlugin extends Plugin {
 	readonly sessions = new SessionStore();
 
 	override onload(): void {

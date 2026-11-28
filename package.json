@@ -1,5 +1,5 @@
 {
-	"name": "recipe-table",
+	"name": "recipe-flow",
 	"version": "1.0.0",
 	"description": "Render and edit recipes as Cooking for Engineers tables inside your notes.",
 	"main": "main.js",

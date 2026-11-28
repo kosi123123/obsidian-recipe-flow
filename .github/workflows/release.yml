@@ -34,4 +34,4 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" main.js manifest.json styles.css \
             --title "$GITHUB_REF_NAME" \
-            --notes "Install with BRAT (this repository) or copy main.js, manifest.json and styles.css into .obsidian/plugins/recipe-table/."
+            --notes "Install with BRAT (this repository) or copy main.js, manifest.json and styles.css into .obsidian/plugins/recipe-flow/."

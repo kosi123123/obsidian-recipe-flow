@@ -1,5 +1,5 @@
 import { Keymap, MarkdownRenderChild, setIcon, type HoverParent, type HoverPopover, type MarkdownPostProcessorContext } from 'obsidian';
-import type RecipeTablePlugin from './main';
+import type RecipeFlowPlugin from './main';
 import { arrowTarget } from './editor/keys';
 import { clearOverlay, placeHandles, rowAt, rows, showInsertion, showOverlay } from './editor/overlay';
 import { EditSession, SAVED_MS, SessionStore, type SessionView, type Status } from './editor/session';
@@ -82,11 +82,11 @@ export class RecipeBlock extends MarkdownRenderChild implements SessionView, Hov
 	/** Set while render() replaces the DOM, so the blur it causes is ignored. */
 	#rendering = false;
 
-	readonly #plugin: RecipeTablePlugin;
+	readonly #plugin: RecipeFlowPlugin;
 	readonly #source: string;
 	readonly #ctx: MarkdownPostProcessorContext;
 
-	constructor(plugin: RecipeTablePlugin, source: string, containerEl: HTMLElement, ctx: MarkdownPostProcessorContext) {
+	constructor(plugin: RecipeFlowPlugin, source: string, containerEl: HTMLElement, ctx: MarkdownPostProcessorContext) {
 		super(containerEl);
 		this.#plugin = plugin;
 		this.#source = source;
