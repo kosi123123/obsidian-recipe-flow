@@ -6,20 +6,14 @@ import { MarkdownView } from 'obsidian';
 import type { MarkdownPostProcessorContext } from 'obsidian';
 import { RecipeBlock } from '../../src/block';
 import { SessionStore } from '../../src/editor/session';
-import { afterPrint, beforePrint } from '../../src/print';
 import type RecipeTablePlugin from '../../src/main';
 
 const LINE = 2;
 let lines: string[] = [];
 let writes = 0;
 let block: RecipeBlock | null = null;
-let prints = 0;
-// As main.ts registers them.
-window.addEventListener('beforeprint', () => {
-	prints++;
-	beforePrint(document);
-});
-window.addEventListener('afterprint', () => afterPrint(document));
+/** Render like Obsidian's PDF export: inside an attached `.print` container. */
+let printing = false;
 const stale: RecipeBlock[] = [];
 
 const editor = {
@@ -67,20 +61,30 @@ function mount(attachNow = false): void {
 		getSectionInfo: () => ({ lineStart: LINE, lineEnd: lines.indexOf('```', LINE + 1), text: '' }),
 	} as unknown as MarkdownPostProcessorContext;
 	block = new RecipeBlock(plugin as unknown as RecipeTablePlugin, body(), el, ctx);
-	block.load();
+	if (!printing) block.load();
 	const attach = () => host.replaceChildren(el);
+	if (printing) {
+		// Obsidian attaches the note's HTML before code block processors run.
+		const box = document.createElement('div');
+		box.className = 'print';
+		box.appendChild(el);
+		host.replaceChildren(box);
+		block.load();
+		return;
+	}
 	if (attachNow) attach();
 	else queueMicrotask(attach);
 }
 
 declare global {
 	interface Window {
-		e2e: { load(src: string): void; source(): string; writes(): number; prints(): number };
+		e2e: { load(src: string, print?: boolean): void; source(): string; writes(): number };
 	}
 }
 
 window.e2e = {
-	load(src: string) {
+	load(src: string, print = false) {
+		printing = print;
 		lines = ['# Note', '', '```recipe', ...src.split('\n'), '```', 'after'];
 		writes = 0;
 		plugin.sessions = new SessionStore();
@@ -90,5 +94,4 @@ window.e2e = {
 	},
 	source: body,
 	writes: () => writes,
-	prints: () => prints,
 };

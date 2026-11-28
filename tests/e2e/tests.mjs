@@ -515,41 +515,38 @@ export const tests = [
 		async run(page) {
 			const steps = Array.from({ length: 8 }, (_, i) => `Step ${i + 1} with a longer description [${i + 2} min]`);
 			const rows = ['200 g flour', '2 eggs', '1 pinch of salt', '300 ml milk'].map((g, r) => [g, ...steps.map(t => (r === 0 ? t : '^'))].join(' | '));
-			await load(page, ['title: Wide', ...rows].join('\n'));
-			const scrolls = await page.evaluate(() => {
+			const src = ['title: Wide', ...rows].join('\n');
+			await load(page, src);
+			assert.ok(await page.evaluate(() => {
 				const sc = document.querySelector('.rf-scroll');
 				return sc.scrollWidth > sc.clientWidth;
-			});
-			assert.ok(scrolls, 'on screen the table scrolls sideways');
-			// Chromium fires beforeprint in screen layout, then switches to print media.
-			await page.evaluate(() => dispatchEvent(new Event('beforeprint')));
+			}), 'on screen the table scrolls sideways');
+			assert.equal(await page.locator('.rf style').count(), 0, 'blocks on screen carry no print rules');
+			// Rendered the way Obsidian's PDF export does it, then printed.
+			await page.evaluate(s => window.e2e.load(s, true), src);
 			await page.emulateMedia({ media: 'print' });
 			await page.waitForTimeout(300);
 			const r = await page.evaluate(() => {
 				const rf = document.querySelector('.rf').getBoundingClientRect();
 				const t = document.querySelector('.rf-t').getBoundingClientRect();
 				const clipped = [...document.querySelectorAll('.rf td')].filter(td => td.scrollWidth > td.clientWidth + 1).map(td => td.textContent);
-				return { overflow: Math.round(t.right - rf.right), clipped, zoom: Number(getComputedStyle(document.querySelector('.rf-wrap')).zoom), wrap: getComputedStyle(document.querySelector('.rf td')).overflowWrap };
+				return { overflow: Math.round(t.right - rf.right), gap: Math.round(rf.right - t.right), clipped, font: parseFloat(getComputedStyle(document.querySelector('.rf-wrap')).fontSize), wrap: getComputedStyle(document.querySelector('.rf td')).overflowWrap };
 			});
 			assert.ok(r.overflow <= 0, `table runs ${r.overflow} px past the block`);
 			assert.deepEqual(r.clipped, []);
-			assert.ok(r.zoom < 1 && r.zoom >= 0.4, `the table is scaled down (zoom ${r.zoom})`);
+			assert.ok(r.font < 15 && r.font > 5, `the table text is scaled down (${r.font} px)`);
 			assert.equal(r.wrap, 'normal', 'words are never broken');
 			await page.screenshot({ path: 'tests/e2e/out/print-wide.png', fullPage: true });
-			await page.evaluate(() => dispatchEvent(new Event('afterprint')));
-			await page.emulateMedia({ media: 'screen' });
-			assert.equal(await page.evaluate(() => document.adoptedStyleSheets.length), 0, 'afterprint removes the print rules');
 		},
 	},
 	{
-		name: 'print: a real PDF print fires the fitting, and cleans up after',
-		width: 700,
+		name: 'print: a recipe that fits the page prints at full size',
+		width: 900,
 		async run(page) {
-			await load(page);
-			await page.pdf({ format: 'A4' });
-			assert.equal(await page.evaluate(() => window.e2e.prints()), 1, 'beforeprint fired during PDF printing');
-			const left = await page.evaluate(() => [document.adoptedStyleSheets.length, getComputedStyle(document.querySelector('.rf')).containerName]);
-			assert.deepEqual(left, [0, 'none']);
+			await page.evaluate(s => window.e2e.load(s, true), SAMPLE);
+			await page.emulateMedia({ media: 'print' });
+			await page.waitForTimeout(300);
+			assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('.rf-wrap')).fontSize), '15px');
 		},
 	},
 ];

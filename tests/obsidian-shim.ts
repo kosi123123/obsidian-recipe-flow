@@ -38,6 +38,9 @@ P.toggleClass = function (this: HTMLElement, c: string, on: boolean) {
 P.setCssStyles = function (this: HTMLElement, styles: Partial<CSSStyleDeclaration>) {
 	Object.assign(this.style, styles);
 };
+P.setCssProps = function (this: HTMLElement, props: Record<string, string>) {
+	for (const [k, v] of Object.entries(props)) this.style.setProperty(k, v);
+};
 P.hasClass = function (this: HTMLElement, c: string) {
 	return this.classList.contains(c);
 };
