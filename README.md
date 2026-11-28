@@ -80,7 +80,7 @@ More checks, which use the Chromium that Playwright provides:
 
 `qa/Recipe QA.md` is the manual QA note: copy it into a vault and work through its checklists. `CLAUDE.md` holds the full spec and design decisions.
 
-To release, push a tag equal to the version in `manifest.json` (for example `1.0.0`). The release workflow builds, checks and publishes the release with the three plugin files attached.
+To release, open the Actions tab, pick Release and press "Run workflow" on `main`. It tags the commit with the version in `manifest.json`, checks, builds and publishes the release with the three plugin files attached. Pushing a tag equal to that version does the same.
 
 ## License
 
