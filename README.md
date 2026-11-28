@@ -1,18 +1,18 @@
-# Recipe table
+# Recipe Flow
 
-An Obsidian plugin that shows recipes as Cooking for Engineers tables, right inside your notes. Ingredients run down the left. Each step is a cell that spans the ingredients it combines, and the last step spans them all. You can edit the table directly, on desktop and on your phone, and the note stays plain text.
+An Obsidian plugin that shows recipes in the tabular recipe notation from [Cooking for Engineers](https://www.cookingforengineers.com), right inside your notes. Ingredients run down the left. Each step is a cell that spans the ingredients it combines, and the last step spans them all. You can edit the table directly, on desktop and on your phone, and the note stays plain text.
 
 ## Install
 
 **With BRAT:** install the BRAT plugin, run "BRAT: Add a beta plugin for testing", and enter this repository. BRAT keeps it updated.
 
-**By hand:** download `main.js`, `manifest.json` and `styles.css` from the latest release into `<vault>/.obsidian/plugins/recipe-table/`. Then enable "Recipe table" under Settings, Community plugins.
+**By hand:** download `main.js`, `manifest.json` and `styles.css` from the latest release into `<vault>/.obsidian/plugins/recipe-flow/`. Then enable "Recipe Flow" under Settings, Community plugins.
 
 Requires Obsidian 1.4 or later. Works on desktop, iPhone and Android.
 
 ## Use
 
-Run "Recipe table: Insert empty recipe" or "Insert sample recipe" from the command palette. Or write a `recipe` code block yourself (see below).
+Run "Recipe Flow: Insert empty recipe" or "Insert sample recipe" from the command palette. Or write a `recipe` code block yourself (see below).
 
 **Reading:** hover an ingredient to see its path to the final step, or a step to see what goes into it. On a phone, tap.
 

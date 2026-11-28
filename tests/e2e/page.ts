@@ -6,7 +6,7 @@ import { MarkdownView } from 'obsidian';
 import type { MarkdownPostProcessorContext } from 'obsidian';
 import { RecipeBlock } from '../../src/block';
 import { SessionStore } from '../../src/editor/session';
-import type RecipeTablePlugin from '../../src/main';
+import type RecipeFlowPlugin from '../../src/main';
 
 const LINE = 2;
 let lines: string[] = [];
@@ -60,7 +60,7 @@ function mount(attachNow = false): void {
 		sourcePath: 'n.md',
 		getSectionInfo: () => ({ lineStart: LINE, lineEnd: lines.indexOf('```', LINE + 1), text: '' }),
 	} as unknown as MarkdownPostProcessorContext;
-	block = new RecipeBlock(plugin as unknown as RecipeTablePlugin, body(), el, ctx);
+	block = new RecipeBlock(plugin as unknown as RecipeFlowPlugin, body(), el, ctx);
 	if (!printing) block.load();
 	const attach = () => host.replaceChildren(el);
 	if (printing) {

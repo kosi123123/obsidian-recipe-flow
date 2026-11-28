@@ -1,9 +1,9 @@
 {
-	"id": "recipe-table",
-	"name": "Recipe table",
+	"id": "recipe-flow",
+	"name": "Recipe Flow",
 	"version": "1.0.0",
 	"minAppVersion": "1.4.0",
-	"description": "Render and edit recipes as Cooking for Engineers tables inside your notes.",
+	"description": "Write and edit recipes as tables in the tabular recipe notation from Cooking for Engineers.",
 	"author": "K",
 	"isDesktopOnly": false
 }

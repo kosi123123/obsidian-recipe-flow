@@ -5,7 +5,7 @@ import { MarkdownView } from 'obsidian';
 import type { MarkdownPostProcessorContext } from 'obsidian';
 import { RecipeBlock } from '../src/block';
 import { IDLE_MS, SessionStore } from '../src/editor/session';
-import type RecipeTablePlugin from '../src/main';
+import type RecipeFlowPlugin from '../src/main';
 
 const BODY = ['title: Test', '1 egg  | Whisk', '1 yolk | ^'];
 const NOTE = ['# Note', '', '```recipe', ...BODY, '```', 'after'];
@@ -60,7 +60,7 @@ function setup(opts: { embed?: boolean; body?: string[] } = {}) {
 		},
 		vault: {},
 	};
-	const plugin = { app, sessions: new SessionStore() } as unknown as RecipeTablePlugin;
+	const plugin = { app, sessions: new SessionStore() } as unknown as RecipeFlowPlugin;
 
 	// Like Obsidian, the old block is not unloaded when the new one appears.
 	// Its listeners keep firing until it is unloaded much later.
