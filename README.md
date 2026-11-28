@@ -2,7 +2,7 @@
 
 An Obsidian plugin that renders and edits recipes in the Cooking for Engineers table notation, inside a fenced `recipe` block in any note. See `CLAUDE.md` for the full spec and `prototype/index.html` for the approved design.
 
-Status: build steps 1 to 9 done. Next: QA on real devices and themes (step 10).
+Status: build steps 1 to 9 done. Step 10, QA: copy `qa/Recipe QA.md` into your vault and work through its checklists on each device.
 
 ## Build
 
