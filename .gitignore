@@ -1,0 +1,8 @@
+node_modules/
+/main.js
+/styles.css
+*.map
+.DS_Store
+data.json
+tests/visual/out/
+tests/e2e/out/
