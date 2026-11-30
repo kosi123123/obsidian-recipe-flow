@@ -2,9 +2,13 @@
 
 An Obsidian plugin that shows recipes in the tabular recipe notation from [Cooking for Engineers](https://www.cookingforengineers.com), right inside your notes. Ingredients run down the left. Each step is a cell that spans the ingredients it combines, and the last step spans them all. You can edit the table directly, on desktop and on your phone, and the note stays plain text.
 
+![A carbonara recipe drawn as a Recipe Flow table](docs/screenshot.png)
+
 ## Install
 
-**With BRAT:** install the BRAT plugin, run "BRAT: Add a beta plugin for testing", and enter this repository. BRAT keeps it updated.
+**From Obsidian:** open Settings, Community plugins, Browse, search for "Recipe Flow", then install and enable it.
+
+**With BRAT, for beta versions:** install the BRAT plugin, run "BRAT: Add a beta plugin for testing", and enter this repository. BRAT keeps it updated.
 
 **By hand:** download `main.js`, `manifest.json` and `styles.css` from the latest release into `<vault>/.obsidian/plugins/recipe-flow/`. Then enable "Recipe Flow" under Settings, Community plugins.
 
@@ -75,10 +79,10 @@ npm run check
 More checks, which use the Chromium that Playwright provides:
 
 - `node tests/e2e/run.mjs` drives the real block with mouse, keyboard and touch against a fake note editor.
-- `node tests/visual/compare.mjs` compares the table with the approved prototype in `prototype/`.
+- `node tests/visual/compare.mjs` compares the table with the approved prototype in `docs/prototype/`.
 - `node tests/visual/themes.mjs <app.css> <themes dir>` checks that Obsidian's and themes' styles don't reach the table.
 
-`qa/Recipe QA.md` is the manual QA note: copy it into a vault and work through its checklists. `CLAUDE.md` holds the full spec and design decisions.
+`qa/Recipe QA.md` is the manual QA note: copy it into a vault and work through its checklists.
 
 To release, open the Actions tab, pick Release and press "Run workflow" on `main`. It tags the commit with the version in `manifest.json`, checks, builds and publishes the release with the three plugin files attached. Pushing a tag equal to that version does the same.
 

@@ -1,9 +1,9 @@
 {
 	"id": "recipe-flow",
 	"name": "Recipe Flow",
-	"version": "1.0.0",
+	"version": "1.0.1",
 	"minAppVersion": "1.4.0",
 	"description": "Write and edit recipes as tables in the tabular recipe notation from Cooking for Engineers.",
-	"author": "K",
+	"author": "kosi123123",
 	"isDesktopOnly": false
 }
