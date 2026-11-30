@@ -16,7 +16,7 @@ const { chromium, devices } = require('playwright');
 
 await esbuild.build({ entryPoints: [join(root, 'tests/e2e/page.ts')], bundle: true, outfile: join(out, 'page.js'), format: 'iife', logLevel: 'error', alias: { obsidian: join(root, 'tests/obsidian-shim.ts') } });
 await esbuild.build({ entryPoints: [join(root, 'src/styles.css')], bundle: true, outfile: join(out, 'styles.css'), plugins: [cssBoost], logLevel: 'error' });
-const proto = readFileSync(join(root, 'prototype/index.html'), 'utf8');
+const proto = readFileSync(join(root, 'docs/prototype/index.html'), 'utf8');
 const themeCss = [...proto.matchAll(/^body\.theme-[^\n]*$/gm)].map(m => m[0]).join('\n');
 // Lucide-sized placeholder icons, so layout matches Obsidian's setIcon.
 writeFileSync(

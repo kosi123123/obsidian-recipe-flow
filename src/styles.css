@@ -1,4 +1,4 @@
-/* Port of prototype/plugin.css. Obsidian theme variables only. Every class starts with rf-. */
+/* Port of docs/prototype/plugin.css. Obsidian theme variables only. Every class starts with rf-. */
 .rf{--rf-py:10px;--rf-px:14px;container-type:inline-size;margin:1.5em 0;font-size:15px;line-height:1.4;color:var(--text-normal);background:var(--background-primary);border:1px solid var(--background-modifier-border);border-radius:var(--radius-m);overflow:clip}
 .rf *{box-sizing:border-box}
 /* Obsidian and themes style every table in a note. Start from nothing; the rules below

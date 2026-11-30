@@ -1,4 +1,4 @@
-// The recipe tree and every operation on it. A typed port of prototype/model.js.
+// The recipe tree and every operation on it. A typed port of docs/prototype/model.js.
 // No Obsidian imports, so Vitest runs it directly.
 
 export interface Ingredient {

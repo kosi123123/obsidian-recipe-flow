@@ -36,7 +36,7 @@ if (prod) {
 	await css.rebuild();
 	await js.dispose();
 	await css.dispose();
-	// Budgets from CLAUDE.md: main.js < 40 KB, styles.css < 12 KB (minified).
+	// Size budgets: main.js < 40 KB, styles.css < 12 KB (minified).
 	for (const [file, limit] of [['main.js', 40 * 1024], ['styles.css', 12 * 1024]]) {
 		const size = statSync(file).size;
 		const mark = size <= limit ? 'ok' : 'OVER BUDGET';

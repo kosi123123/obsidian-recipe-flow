@@ -18,7 +18,7 @@ await esbuild.build({ entryPoints: [join(root, 'tests/visual/harness.ts')], bund
 await esbuild.build({ entryPoints: [join(root, 'src/styles.css')], bundle: true, outfile: join(out, 'styles.css'), plugins: [cssBoost], minify: true, logLevel: 'error' });
 
 // Theme variables exactly as the prototype defines them.
-const proto = readFileSync(join(root, 'prototype/index.html'), 'utf8');
+const proto = readFileSync(join(root, 'docs/prototype/index.html'), 'utf8');
 const themeCss = [...proto.matchAll(/^body\.theme-[^\n]*$/gm)].map(m => m[0]).join('\n');
 const FONT = `body,body *{font-family:"DejaVu Sans",sans-serif!important}`;
 writeFileSync(
@@ -65,7 +65,7 @@ for (const theme of ['light', 'dark']) {
 	for (const [width, editing] of [[1280, false], [390, false], [1280, true], [390, true]]) {
 		const page = await browser.newPage({ viewport: { width, height: 1600 }, deviceScaleFactor: 1 });
 		await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
-		await page.goto(pathToFileURL(join(root, 'prototype/index.html')).href);
+		await page.goto(pathToFileURL(join(root, 'docs/prototype/index.html')).href);
 		await page.addStyleTag({ content: FONT });
 		await page.evaluate(t => {
 			document.body.classList.toggle('theme-dark', t === 'dark');
