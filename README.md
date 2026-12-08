@@ -1,3 +1,5 @@
+[![Buy Me a Coffee](https://shields.io)](https://www.buymeacoffee.com/kosi123)
+
 # Recipe Flow
 
 An Obsidian plugin that shows recipes in the tabular recipe notation from [Cooking for Engineers](https://www.cookingforengineers.com), right inside your notes. Ingredients run down the left. Each step is a cell that spans the ingredients it combines, and the last step spans them all. You can edit the table directly, on desktop and on your phone, and the note stays plain text.
