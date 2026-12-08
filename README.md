@@ -1,4 +1,4 @@
-[![Buy Me a Coffee](https://shields.io)](https://www.buymeacoffee.com/kosi123)
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-ffdd00?style=for-the-badge&logo=buymeacoffee&logoColor=black)](https://www.buymeacoffee.com/kosi123)
 
 # Recipe Flow
 
